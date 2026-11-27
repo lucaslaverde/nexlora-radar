@@ -1,0 +1,136 @@
+import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
+import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
+import React from 'react';
+import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Avatar, Button, Card, SectionTitle, styles } from '@/components/ui';
+import { useApp } from '@/lib/store';
+import { errorMessage, supabase } from '@/lib/supabase';
+import { colors } from '@/lib/theme';
+import { invalidatePlacesCache } from '@/lib/tracking';
+
+export default function CircleScreen() {
+  const { circle, members, session, reloadCircles, reloadCircle } = useApp();
+  const userId = session?.user.id;
+  const amAdmin = members.some((m) => m.user_id === userId && m.role === 'admin');
+  if (!circle) return null;
+
+  const inviteText = `Únete a mi círculo "${circle.name}" en Nexlora Radar para que podamos vernos en el mapa y avisarnos si pasa algo.\n\nCódigo: ${circle.invite_code}`;
+
+  async function rotate() {
+    Alert.alert('Nuevo código', 'El código actual dejará de funcionar. Quienes ya están dentro siguen en el círculo.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Cambiar',
+        onPress: async () => {
+          const { error } = await supabase.rpc('rotate_invite_code', { c: circle!.id });
+          if (error) Alert.alert('Error', errorMessage(error));
+          reloadCircles();
+        },
+      },
+    ]);
+  }
+
+  function removeMember(id: string, name: string) {
+    Alert.alert('Expulsar', `¿Sacar a ${name} del círculo? Dejará de ver y de compartir ubicación con este círculo.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Expulsar',
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await supabase.rpc('remove_member', { c: circle!.id, member: id });
+          if (error) Alert.alert('Error', errorMessage(error));
+          reloadCircle();
+        },
+      },
+    ]);
+  }
+
+  function leave() {
+    Alert.alert('Salir del círculo', `¿Salir de "${circle!.name}"? Dejarás de ver a sus miembros y ellos a ti.`, [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Salir',
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await supabase.from('circle_members').delete().eq('circle_id', circle!.id).eq('user_id', userId!);
+          if (error) return Alert.alert('Error', errorMessage(error));
+          await invalidatePlacesCache();
+          reloadCircles();
+        },
+      },
+    ]);
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+        <Text style={styles.h1}>{circle.name}</Text>
+
+        <Card style={{ marginTop: 18, alignItems: 'center', gap: 10, backgroundColor: colors.primary }}>
+          <Text style={{ color: '#E4E0FF', fontWeight: '600' }}>Código de invitación</Text>
+          <Pressable
+            onPress={async () => {
+              await Clipboard.setStringAsync(circle.invite_code);
+              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+              Alert.alert('Copiado', 'Código copiado al portapapeles.');
+            }}
+          >
+            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: 8 }}>{circle.invite_code}</Text>
+          </Pressable>
+          <Text style={{ color: '#E4E0FF', fontSize: 13, textAlign: 'center' }}>
+            Compártelo solo con personas de confianza. Al unirse, verán tu ubicación.
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+            <Button title="Compartir" variant="secondary" style={{ flex: 1 }} onPress={() => Share.share({ message: inviteText })} />
+            {amAdmin ? (
+              <Button title="Nuevo código" variant="ghost" style={{ flex: 1, borderWidth: 1, borderColor: '#fff' }} color="#fff" onPress={rotate} />
+            ) : null}
+          </View>
+        </Card>
+
+        <SectionTitle>Miembros ({members.length})</SectionTitle>
+        <Card style={{ paddingVertical: 6 }}>
+          {members.map((m, i) => (
+            <View
+              key={m.user_id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingVertical: 10,
+                borderTopWidth: i ? 1 : 0,
+                borderTopColor: colors.border,
+              }}
+            >
+              <Avatar name={m.profile.name} color={m.profile.color} />
+              <Pressable style={{ flex: 1 }} onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })}>
+                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+                  {m.profile.name}
+                  {m.user_id === userId ? ' (tú)' : ''}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 13 }}>
+                  {m.role === 'admin' ? 'Administrador' : 'Miembro'}
+                  {m.profile.sharing ? '' : ' · ubicación en pausa'}
+                </Text>
+              </Pressable>
+              {amAdmin && m.user_id !== userId ? (
+                <Pressable onPress={() => removeMember(m.user_id, m.profile.name)} hitSlop={10}>
+                  <Ionicons name="person-remove-outline" size={20} color={colors.danger} />
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </Card>
+
+        <SectionTitle>Más</SectionTitle>
+        <View style={{ gap: 10 }}>
+          <Button title="➕ Crear o unirme a otro círculo" variant="secondary" onPress={() => router.push('/onboarding')} />
+          <Button title="Salir de este círculo" variant="ghost" color={colors.danger} onPress={leave} />
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}

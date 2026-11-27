@@ -1,0 +1,74 @@
+{
+  "expo": {
+    "name": "Nexlora Radar",
+    "slug": "nexlora-radar",
+    "scheme": "nexloraradar",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nexlora.radar",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "location",
+          "fetch",
+          "remote-notification"
+        ],
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.nexlora.radar",
+      "adaptiveIcon": {
+        "backgroundColor": "#6C5CE7",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
+        "POST_NOTIFICATIONS"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Nexlora Radar comparte tu ubicación con tu círculo (familia o amigos) también con la app cerrada, para avisarles cuando llegas o sales de un lugar y en caso de SOS. Puedes pausarlo cuando quieras.",
+          "locationWhenInUsePermission": "Nexlora Radar muestra tu ubicación a las personas de tu círculo mientras usas la app.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#6C5CE7"
+        }
+      ],
+      "expo-font"
+    ],
+    "experiments": {
+      "typedRoutes": false,
+      "baseUrl": "/nexlora-radar"
+    },
+    "extra": {},
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "Nexlora Radar",
+      "shortName": "Radar",
+      "themeColor": "#6C5CE7",
+      "backgroundColor": "#F5F6FA"
+    }
+  }
+}

@@ -1,0 +1,211 @@
+import Constants from 'expo-constants';
+import { useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
+import { registerForPush, type PushStatus } from '@/lib/notifications';
+import { useApp } from '@/lib/store';
+import { errorMessage, supabase } from '@/lib/supabase';
+import { AVATAR_COLORS, colors } from '@/lib/theme';
+import { backgroundAvailable, enableBackground, getPermissionStatus, isExpoGo, isWeb, setSharing, type PermissionStatus } from '@/lib/tracking';
+
+export default function Settings() {
+  const { me, session, reloadMe, signOut } = useApp();
+  const [name, setName] = useState(me?.name ?? '');
+  const [perm, setPerm] = useState<PermissionStatus | null>(null);
+  const [push, setPush] = useState<PushStatus | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const userId = session?.user.id;
+
+  useFocusEffect(
+    useCallback(() => {
+      getPermissionStatus().then(setPerm).catch(() => {});
+      setName(me?.name ?? '');
+    }, [me?.name]),
+  );
+
+  if (!me || !userId) return null;
+
+  async function saveName() {
+    const n = name.trim();
+    if (n.length < 2 || n === me!.name) return;
+    setSavingName(true);
+    await supabase.from('profiles').update({ name: n }).eq('id', userId!);
+    await reloadMe();
+    setSavingName(false);
+  }
+
+  async function pickColor(c: string) {
+    await supabase.from('profiles').update({ color: c }).eq('id', userId!);
+    reloadMe();
+  }
+
+  async function toggleSharing(on: boolean) {
+    if (!on) {
+      Alert.alert(
+        'Pausar ubicación',
+        'Tu círculo dejará de ver dónde estás y no se enviarán avisos de llegada/salida. El SOS seguirá funcionando.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Pausar',
+            onPress: async () => {
+              await setSharing(userId!, false);
+              reloadMe();
+            },
+          },
+        ],
+      );
+    } else {
+      await setSharing(userId!, true);
+      reloadMe();
+    }
+  }
+
+  function deleteAccount() {
+    Alert.alert(
+      'Borrar cuenta',
+      'Se borrarán tu cuenta, tu ubicación, tu historial y tus avisos. No se puede deshacer.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Borrar todo',
+          style: 'destructive',
+          onPress: async () => {
+            const { error } = await supabase.rpc('delete_my_account');
+            if (error) return Alert.alert('Error', errorMessage(error));
+            await signOut();
+          },
+        },
+      ],
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
+        <Text style={styles.h1}>Ajustes</Text>
+
+        <SectionTitle>Tu perfil</SectionTitle>
+        <Card style={{ gap: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            <Avatar name={me.name} color={me.color} size={56} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{me.name}</Text>
+              <Text style={{ color: colors.muted }}>{session?.user.email}</Text>
+            </View>
+          </View>
+          <Field label="Nombre visible" value={name} onChangeText={setName} onEndEditing={saveName} returnKeyType="done" />
+          {name.trim() !== me.name && name.trim().length >= 2 ? (
+            <Button title="Guardar nombre" small onPress={saveName} loading={savingName} />
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+            {AVATAR_COLORS.map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => pickColor(c)}
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  backgroundColor: c,
+                  borderWidth: me.color === c ? 3 : 0,
+                  borderColor: colors.text,
+                }}
+              />
+            ))}
+          </View>
+        </Card>
+
+        <SectionTitle>Privacidad y ubicación</SectionTitle>
+        <Card style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Compartir mi ubicación</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>
+                {me.sharing ? 'Tu círculo te ve en el mapa' : 'En pausa: nadie te ve'}
+              </Text>
+            </View>
+            <Switch value={me.sharing} onValueChange={toggleSharing} trackColor={{ true: colors.primary }} />
+          </View>
+          <StatusRow
+            label="Ubicación"
+            ok={!!perm?.foreground}
+            okText="Permitida"
+            badText="Desactivada"
+            onFix={() => Linking.openSettings()}
+          />
+          <StatusRow
+            label="Con la app cerrada"
+            ok={!!perm?.background}
+            okText="Activo (permitir siempre)"
+            badText={isWeb ? 'No disponible en la web' : isExpoGo ? 'No disponible en Expo Go' : 'Solo con la app abierta'}
+            onFix={
+              !backgroundAvailable
+                ? undefined
+                : async () => {
+                    const ok = await enableBackground();
+                    if (!ok) Linking.openSettings();
+                    setPerm(await getPermissionStatus());
+                  }
+            }
+          />
+          <StatusRow
+            label="Notificaciones"
+            ok={push === 'enabled'}
+            okText="Activadas"
+            badText={push === null ? 'Toca para comprobar' : push === 'denied' ? 'Bloqueadas' : 'Solo dentro de la app'}
+            onFix={async () => {
+              const s = await registerForPush(userId!);
+              setPush(s);
+              if (s === 'denied') Linking.openSettings();
+            }}
+          />
+        </Card>
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10, marginHorizontal: 4, lineHeight: 17 }}>
+          Tu ubicación solo la ven las personas de tus círculos. El historial se borra automáticamente a los 7 días. Puedes
+          pausar, salir de un círculo o borrar tu cuenta en cualquier momento.
+        </Text>
+
+        <SectionTitle>Cuenta</SectionTitle>
+        <View style={{ gap: 10 }}>
+          <Button title="Cerrar sesión" variant="secondary" onPress={signOut} />
+          <Button title="Borrar mi cuenta y mis datos" variant="ghost" color={colors.danger} onPress={deleteAccount} />
+        </View>
+
+        <Text style={{ color: '#B0B5C1', fontSize: 12, textAlign: 'center', marginTop: 24 }}>
+          Nexlora Radar {Constants.expoConfig?.version ?? ''}
+        </Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function StatusRow({
+  label,
+  ok,
+  okText,
+  badText,
+  onFix,
+}: {
+  label: string;
+  ok: boolean;
+  okText: string;
+  badText: string;
+  onFix?: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={ok ? undefined : onFix}
+      disabled={ok || !onFix}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}
+    >
+      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{label}</Text>
+      <Text style={{ color: ok ? colors.success : colors.warning, fontWeight: '700', fontSize: 13 }}>
+        {ok ? '● ' : '○ '}
+        {ok ? okText : badText}
+      </Text>
+    </Pressable>
+  );
+}

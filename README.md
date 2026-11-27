@@ -1,0 +1,79 @@
+# Nexlora Radar
+
+App de seguridad familiar para iPhone y Android, al estilo de Life360. La gente que está en el mismo círculo comparte su ubicación en tiempo real.
+
+## Qué hace (v1)
+
+| Función | Detalle |
+|---|---|
+| Mapa en tiempo real | Ves a todo tu círculo moverse en directo, con la precisión del GPS y la batería de cada uno. Los datos con más de 30 minutos salen en gris. |
+| Círculos | Puedes crear varios (familia, amigos…) e invitar con un código de 6 letras. El administrador puede cambiar el código y expulsar a alguien. |
+| Lugares (geofences) | Casa, colegio, trabajo… Avisa cuando alguien **llega** o **sale**. Puedes crearlos donde estás ahora o a partir de una dirección. |
+| SOS | Tiene una cuenta atrás de 5 segundos para no enviarlo sin querer. Avisa a **todos** tus círculos con tu ubicación y ofrece llamar al 112. |
+| "Estoy bien" | Un toque para tranquilizar a tu círculo. Además cancela un SOS activo. |
+| Batería baja | Avisa al círculo cuando bajas del 15 %. |
+| Ficha de persona | Muestra el estado, los km y lugares de las últimas 24 h, sus avisos y un botón "Cómo llegar" que abre Apple Maps o Google Maps. |
+| Notificaciones push | Las manda el propio servidor, así que llegan aunque la app de quien genera el aviso esté cerrada. |
+| Privacidad | Puedes pausar tu ubicación cuando quieras. El historial se borra solo a los 7 días. Puedes salir de un círculo o borrar tu cuenta con todos tus datos. |
+
+**Tecnología:** Expo SDK 58 (React Native), Supabase (Postgres con seguridad RLS, autenticación y tiempo real) y mapas Leaflet con OpenStreetMap. Los mapas no necesitan claves de Google.
+
+## Puesta en marcha (una sola vez)
+
+### 1. Servidor: Supabase (gratis)
+
+1. Crea un proyecto en https://supabase.com.
+2. Ve a **SQL Editor → New query**, pega todo el contenido de `supabase/schema.sql` y pulsa **Run**.
+3. Ve a **Authentication → Sign In / Providers → Email** y desactiva **"Confirm email"**. Así, para las pruebas, la cuenta funciona sin tener que confirmar el correo.
+4. Ve a **Settings → API**, copia la **Project URL** y la clave **anon / publishable** y pégalas en `src/config.ts`.
+
+### 2. Probar ya, sin instalar nada raro (Expo Go)
+
+1. Instala **Expo Go** desde la App Store o Google Play.
+2. En el PC, ejecuta `npm run tunnel` dentro de esta carpeta. Aparecerá un código QR.
+3. Escanea el QR: en iPhone con la cámara y en Android con la propia app Expo Go.
+
+Con Expo Go funcionan el mapa, los círculos, el SOS, "Estoy bien" y los lugares, pero **solo con la app abierta**. El segundo plano y los push necesitan la app instalada (paso 3).
+
+### 3. App instalada de verdad (segundo plano y push)
+
+```
+npx eas-cli@latest login            # cuenta gratuita en expo.dev
+npx eas-cli@latest init             # vincula el proyecto (crea el projectId)
+npx eas-cli@latest build -p android --profile preview
+```
+
+- **Android:** EAS genera un **enlace de descarga del APK**. Cualquiera puede instalarlo desde ese enlace (hay que aceptar "instalar apps desconocidas").
+- **iPhone:** Apple solo permite instalar fuera de la App Store con una cuenta **Apple Developer** (99 $/año). Con ella: `npx eas-cli@latest build -p ios --profile preview` (pide registrar los iPhones) o TestFlight.
+
+## Cómo probarlo con dos personas
+
+1. Persona A: crea una cuenta y luego un círculo "Familia". Copia el código.
+2. Persona B: crea una cuenta y entra en "Unirme con un código".
+3. Los dos deberíais veros en el mapa y en la lista de abajo.
+4. Persona A: en Lugares, añade "Casa" donde está ahora.
+5. Persona B: pulsa **SOS**. A recibe el aviso rojo arriba (y un push si tiene la app instalada).
+6. Persona B: pulsa **✅ Estoy bien**. El SOS se cancela.
+7. Persona A: en Ajustes, desactiva "Compartir mi ubicación". B deja de verla al instante.
+
+## Estructura
+
+```
+supabase/schema.sql      Base de datos, seguridad (RLS), tiempo real, push y limpieza
+src/config.ts            URL y clave pública de Supabase
+src/lib/tracking.ts      GPS en primer y segundo plano, geofences, batería
+src/lib/store.tsx        Sesión, círculo activo y suscripciones en tiempo real
+src/lib/notifications.ts Permisos y token push
+src/components/RadarMap  Mapa (Leaflet en WebView)
+src/app/                 Pantallas: (tabs) mapa, lugares, actividad, círculo y ajustes; login; onboarding; person/[id]
+```
+
+## Ideas para las próximas versiones
+
+- Detección de accidentes, con el acelerómetro y una cuenta atrás.
+- Informe de conducción: velocidad máxima y frenazos.
+- Chat del círculo.
+- "Llévame a casa": compartir el trayecto en directo con una hora de llegada estimada.
+- Contactos de emergencia por SMS que no tengan la app.
+- Historial visual del recorrido sobre el mapa.
+- Widget en la pantalla de inicio y Apple Watch.
