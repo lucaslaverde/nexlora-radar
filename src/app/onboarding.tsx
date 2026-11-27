@@ -11,13 +11,14 @@ import type { Circle } from '@/lib/types';
 
 /** Crear un círculo nuevo o unirse a uno con código. También se usa desde Ajustes (?add=1). */
 export default function Onboarding() {
-  const { session, circles, circlesLoaded, reloadCircles, setCircleId, signOut } = useApp();
+  const { session, circles, circlesLoaded, reloadCircles, setCircleId, signOut, demo } = useApp();
   const [name, setName] = useState('Familia');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<'create' | 'join' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   if (!session) return <Redirect href="/login" />;
+  if (demo) return <DemoOnly />;
   const first = circlesLoaded && circles.length === 0;
 
   async function done(c: Circle) {
@@ -104,6 +105,27 @@ export default function Onboarding() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function DemoOnly() {
+  const { exitDemo } = useApp();
+  return (
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
+        <Text style={{ fontSize: 44 }}>👨‍👩‍👧‍👦</Text>
+        <Text style={styles.h1}>Modo demo</Text>
+        <Text style={styles.p}>En la demo solo existe el círculo "Familia". Crea una cuenta para crear tus propios círculos o unirte con un código.</Text>
+        <Button
+          title="Crear cuenta real"
+          onPress={() => {
+            exitDemo();
+            router.replace('/login');
+          }}
+        />
+        <Button title="Volver a la demo" variant="ghost" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      </ScrollView>
     </SafeAreaView>
   );
 }

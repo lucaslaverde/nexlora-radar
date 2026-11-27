@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { errorMessage, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
 export default function Login() {
-  const { session } = useApp();
+  const { session, startDemo } = useApp();
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -103,6 +103,21 @@ export default function Login() {
               {mode === 'in' ? '¿No tienes cuenta? Crea una' : '¿Ya tienes cuenta? Inicia sesión'}
             </Text>
           </Pressable>
+
+          <Card style={{ gap: 10, backgroundColor: colors.primarySoft }}>
+            <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>¿Solo quieres echar un vistazo?</Text>
+            <Text style={styles.p}>
+              Prueba la app con una familia de ejemplo moviéndose por el mapa. Sin cuenta y sin compartir tu ubicación.
+            </Text>
+            <Button
+              title="👀 Probar demo"
+              variant="secondary"
+              onPress={() => {
+                startDemo();
+                router.replace('/');
+              }}
+            />
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

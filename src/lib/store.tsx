@@ -2,7 +2,19 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import * as Haptics from 'expo-haptics';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
+import {
+  DEMO_EMAIL,
+  DEMO_USER_ID,
+  demoCircle,
+  demoEvent,
+  demoInitialEvents,
+  demoInside,
+  demoLocations,
+  demoMembers,
+  demoPlaces,
+  demoProfiles,
+} from './demo';
 import { localNotify, registerForPush } from './notifications';
 import { isConfigured, supabase } from './supabase';
 import { invalidatePlacesCache, resetLocalState, setSharingLocal, startTracking } from './tracking';
@@ -31,6 +43,12 @@ type Ctx = {
   reloadCircle: () => Promise<void>;
   reloadMe: () => Promise<void>;
   signOut: () => Promise<void>;
+  /** Modo demo: datos ficticios en memoria, sin Supabase ni permisos. */
+  demo: boolean;
+  startDemo: () => void;
+  exitDemo: () => void;
+  /** Añade un aviso simulado (solo en modo demo). */
+  addDemoEvent: (e: Parameters<typeof demoEvent>[0]) => void;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -45,7 +63,7 @@ export function describeEvent(e: RadarEvent, who: string): { icon: string; title
     case 'leave':
       return { icon: '🚶', title: `${who} salió de ${e.place_name ?? 'un lugar'}` };
     case 'checkin':
-      return { icon: '✅', title: `${who} está bien` };
+      return { icon: '✅', title: `${who} ${who === 'Tú' ? 'estás' : 'está'} bien` };
     case 'low_battery':
       return { icon: '🔋', title: `${who} tiene poca batería` };
     case 'joined':
@@ -67,6 +85,62 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<RadarEvent[]>([]);
   const [alert, setAlert] = useState<Alert | null>(null);
 
+  // ---------- Modo demo ----------
+  const [demo, setDemo] = useState(
+    () => Platform.OS === 'web' && typeof window !== 'undefined' && /[?&]demo(=|&|$)/.test(window.location.search),
+  );
+  const [demoLocs, setDemoLocs] = useState<Record<string, Loc>>({});
+  const [demoEvents, setDemoEvents] = useState<RadarEvent[]>([]);
+  const demoInsideRef = useRef<Record<string, string | null>>({});
+
+  useEffect(() => {
+    if (!demo) return;
+    const first = demoLocations();
+    demoInsideRef.current = demoInside(first);
+    setDemoLocs(first);
+    setDemoEvents(demoInitialEvents());
+    const t = setInterval(() => {
+      const locs = demoLocations();
+      setDemoLocs(locs);
+      // Avisos de llegada y salida generados por el propio movimiento simulado.
+      const inside = demoInside(locs);
+      const before = demoInsideRef.current;
+      demoInsideRef.current = inside;
+      for (const id of Object.keys(inside)) {
+        if (inside[id] === before[id]) continue;
+        const left = before[id] ? demoPlaces.find((p) => p.id === before[id]) : null;
+        const arrived = inside[id] ? demoPlaces.find((p) => p.id === inside[id]) : null;
+        const l = locs[id];
+        const evs = [
+          left ? demoEvent({ user_id: id, type: 'leave', place_id: left.id, place_name: left.name, lat: l.lat, lng: l.lng }) : null,
+          arrived ? demoEvent({ user_id: id, type: 'arrive', place_id: arrived.id, place_name: arrived.name, lat: l.lat, lng: l.lng }) : null,
+        ].filter((e): e is RadarEvent => !!e);
+        if (!evs.length) continue;
+        setDemoEvents((cur) => [...evs.reverse(), ...cur].slice(0, 100));
+        if (id !== DEMO_USER_ID) {
+          const e = evs[0];
+          setAlert({ id: e.id, event: e, who: demoProfiles[id]?.name ?? 'Alguien' });
+        }
+      }
+    }, 2000);
+    return () => clearInterval(t);
+  }, [demo]);
+
+  const startDemo = useCallback(() => {
+    setAlert(null);
+    setDemo(true);
+  }, []);
+  const exitDemo = useCallback(() => {
+    setAlert(null);
+    setDemo(false);
+    setDemoLocs({});
+    setDemoEvents([]);
+  }, []);
+  const addDemoEvent = useCallback((input: Parameters<typeof demoEvent>[0]) => {
+    const e = demoEvent(input);
+    setDemoEvents((cur) => [e, ...cur].slice(0, 100));
+  }, []);
+
   const userId = session?.user.id ?? null;
   const profilesRef = useRef(profiles);
   profilesRef.current = profiles;
@@ -80,6 +154,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);
+      // Con una sesión real (?demo en la URL incluido) se muestran los datos reales.
+      if (data.session) setDemo(false);
       setReady(true);
     });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
@@ -252,8 +328,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut();
   }, [userId]);
 
-  const value = useMemo<Ctx>(
-    () => ({
+  const demoSession = useMemo(
+    () => ({ user: { id: DEMO_USER_ID, email: DEMO_EMAIL } }) as unknown as Session,
+    [],
+  );
+  const noop = useCallback(async () => {}, []);
+
+  const value = useMemo<Ctx>(() => {
+    if (demo) {
+      return {
+        ready: true,
+        circlesLoaded: true,
+        session: demoSession,
+        me: demoProfiles[DEMO_USER_ID],
+        circles: [demoCircle],
+        circle: demoCircle,
+        setCircleId: () => {},
+        members: demoMembers,
+        profiles: demoProfiles,
+        locations: demoLocs,
+        places: demoPlaces,
+        events: demoEvents,
+        alert,
+        dismissAlert: () => setAlert(null),
+        reloadCircles: noop,
+        reloadCircle: noop,
+        reloadMe: noop,
+        signOut: async () => exitDemo(),
+        demo,
+        startDemo,
+        exitDemo,
+        addDemoEvent,
+      };
+    }
+    return {
       ready,
       circlesLoaded,
       session,
@@ -272,9 +380,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       reloadCircle,
       reloadMe,
       signOut,
-    }),
-    [ready, circlesLoaded, session, me, circles, circleId, setCircleId, members, profiles, locations, places, events, alert, reloadCircles, reloadCircle, reloadMe, signOut],
-  );
+      demo,
+      startDemo,
+      exitDemo,
+      addDemoEvent,
+    };
+  }, [
+    ready, circlesLoaded, session, me, circles, circleId, setCircleId, members, profiles, locations, places, events, alert,
+    reloadCircles, reloadCircle, reloadMe, signOut, demo, demoSession, demoLocs, demoEvents, noop, startDemo, exitDemo, addDemoEvent,
+  ]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

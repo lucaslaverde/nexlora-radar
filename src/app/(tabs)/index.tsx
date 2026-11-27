@@ -23,7 +23,7 @@ import {
 } from '@/lib/tracking';
 
 export default function MapScreen() {
-  const { session, me, circle, circles, setCircleId, members, locations, places, events } = useApp();
+  const { session, me, circle, circles, setCircleId, members, locations, places, events, demo, addDemoEvent } = useApp();
   const insets = useSafeAreaInsets();
   const map = useRef<RadarMapHandle>(null);
   const params = useLocalSearchParams<{ focus?: string; t?: string }>();
@@ -40,8 +40,9 @@ export default function MapScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (demo) return; // la demo no consulta ni pide permisos de ubicación
       getPermissionStatus().then(setPerm).catch(() => {});
-    }, []),
+    }, [demo]),
   );
 
   const people = useMemo<MapPerson[]>(
@@ -81,6 +82,7 @@ export default function MapScreen() {
   const myLoc = userId ? locations[userId] : undefined;
 
   async function askLocation() {
+    if (demo) return;
     const ok = await requestForeground();
     if (!ok) {
       Alert.alert('Ubicación desactivada', 'Actívala en los ajustes del móvil para que tu círculo pueda verte.', [
@@ -112,6 +114,11 @@ export default function MapScreen() {
   async function checkIn() {
     if (!circle || !userId) return;
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (demo) {
+      addDemoEvent({ user_id: userId, type: 'checkin', lat: myLoc?.lat ?? null, lng: myLoc?.lng ?? null });
+      Alert.alert('Modo demo ✅', `Simulación: en la app real, tu círculo "${circle.name}" recibiría el aviso de que estás bien. No se ha enviado nada.`);
+      return;
+    }
     const pos = await currentPosition();
     if (pos) await reportLocation(pos, { force: true });
     const { error } = await supabase.from('events').insert({
@@ -125,8 +132,9 @@ export default function MapScreen() {
     else Alert.alert('Enviado ✅', `Tu círculo "${circle.name}" sabe que estás bien.`);
   }
 
-  const banner =
-    perm && !perm.foreground
+  const banner = demo
+    ? null
+    : perm && !perm.foreground
       ? { text: 'Activa tu ubicación para aparecer en el mapa', action: 'Activar', onPress: askLocation, tone: 'warn' as const }
       : me && !me.sharing
         ? { text: 'Tu ubicación está en pausa', action: 'Reanudar', onPress: () => router.navigate('/ajustes'), tone: 'info' as const }
@@ -376,7 +384,7 @@ function CirclePicker({
 
 /** SOS con cuenta atrás de 5 segundos para evitar envíos sin querer. */
 function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { session, circles } = useApp();
+  const { session, circles, demo, addDemoEvent, locations } = useApp();
   const [count, setCount] = useState(5);
   const [state, setState] = useState<'counting' | 'sending' | 'sent' | 'error'>('counting');
   const [err, setErr] = useState('');
@@ -404,6 +412,12 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   async function send() {
     if (!session) return;
     setState('sending');
+    if (demo) {
+      const l = locations[session.user.id];
+      addDemoEvent({ user_id: session.user.id, type: 'sos', lat: l?.lat ?? null, lng: l?.lng ?? null });
+      setState('sent');
+      return;
+    }
     try {
       const pos = await currentPosition();
       if (pos) await reportLocation(pos, { force: true });
@@ -431,7 +445,9 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       <View style={{ flex: 1, backgroundColor: state === 'sent' ? '#1B1F2E' : colors.danger, padding: 28, justifyContent: 'center', gap: 22 }}>
         {state === 'counting' && (
           <>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center' }}>Enviando SOS a todos tus círculos en</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center' }}>
+              {demo ? 'Modo demo: simulando un SOS en' : 'Enviando SOS a todos tus círculos en'}
+            </Text>
             <Text style={{ color: '#fff', fontSize: 120, fontWeight: '900', textAlign: 'center' }}>{count}</Text>
             <Button title="Enviar ya" variant="secondary" onPress={() => setCount(0)} />
             <Button title="Cancelar" variant="ghost" color="#fff" style={{ borderWidth: 2, borderColor: '#fff' }} onPress={onClose} />
@@ -441,11 +457,15 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         {state === 'sent' && (
           <>
             <Text style={{ fontSize: 64, textAlign: 'center' }}>🚨</Text>
-            <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', textAlign: 'center' }}>SOS enviado</Text>
-            <Text style={{ color: '#C9CEDD', fontSize: 16, textAlign: 'center', lineHeight: 23 }}>
-              Tu círculo ha recibido un aviso con tu ubicación. Si estás en peligro, llama a emergencias.
+            <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', textAlign: 'center' }}>
+              {demo ? 'SOS simulado' : 'SOS enviado'}
             </Text>
-            <Button title="📞 Llamar al 112" variant="danger" onPress={() => Linking.openURL('tel:112')} />
+            <Text style={{ color: '#C9CEDD', fontSize: 16, textAlign: 'center', lineHeight: 23 }}>
+              {demo
+                ? 'Modo demo: no se ha avisado a nadie. En la app real, todo tu círculo recibiría un aviso con tu ubicación. Pulsa "Estoy bien" para cancelarlo.'
+                : 'Tu círculo ha recibido un aviso con tu ubicación. Si estás en peligro, llama a emergencias.'}
+            </Text>
+            {demo ? null : <Button title="📞 Llamar al 112" variant="danger" onPress={() => Linking.openURL('tel:112')} />}
             <Button title="Cerrar" variant="secondary" onPress={onClose} />
           </>
         )}

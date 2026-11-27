@@ -4,6 +4,7 @@ import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { Avatar, Battery, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters, formatDistance, timeAgo } from '@/lib/geo';
 import { activeSos, placeAt, statusLine } from '@/lib/status';
+import { demoHistory } from '@/lib/demo';
 import { describeEvent, useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
@@ -13,7 +14,7 @@ type Point = { lat: number; lng: number; recorded_at: string };
 /** Ficha de una persona: estado, batería, cómo llegar y recorrido de hoy. */
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profiles, locations, places, events, session } = useApp();
+  const { profiles, locations, places, events, session, demo } = useApp();
   const [history, setHistory] = useState<Point[]>([]);
   const p = profiles[id];
   const loc = locations[id];
@@ -22,6 +23,10 @@ export default function PersonScreen() {
   const sos = activeSos(id, events);
 
   useEffect(() => {
+    if (demo) {
+      setHistory(demoHistory(id));
+      return;
+    }
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
     supabase
       .from('location_history')
@@ -31,7 +36,7 @@ export default function PersonScreen() {
       .order('recorded_at', { ascending: false })
       .limit(300)
       .then(({ data }) => setHistory((data ?? []) as Point[]));
-  }, [id]);
+  }, [id, demo]);
 
   // Resumen del día: tramos en lugares conocidos y kilómetros recorridos.
   const summary = useMemo(() => {

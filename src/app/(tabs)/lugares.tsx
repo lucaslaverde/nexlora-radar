@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, styles } from '@/components/ui';
 import { distanceMeters } from '@/lib/geo';
+import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
@@ -14,10 +15,11 @@ const RADII = [100, 200, 500, 1000];
 const SUGGESTIONS = ['🏠 Casa', '🏫 Colegio', '💼 Trabajo', '🏋️ Gimnasio', '👵 Casa de los abuelos'];
 
 export default function Places() {
-  const { places, members, locations, circle, reloadCircle } = useApp();
+  const { places, members, locations, circle, reloadCircle, demo } = useApp();
   const [adding, setAdding] = useState(false);
 
   async function remove(id: string, name: string) {
+    if (demo) return demoNotice('Borrar lugares');
     Alert.alert('Borrar lugar', `¿Borrar "${name}"? Ya no habrá avisos de llegada y salida.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -41,7 +43,7 @@ export default function Places() {
           Recibe un aviso cuando alguien de "{circle?.name}" llega o sale de estos lugares.
         </Text>
 
-        <Button title="➕ Añadir lugar" onPress={() => setAdding(true)} style={{ marginTop: 18 }} />
+        <Button title="➕ Añadir lugar" onPress={() => (demo ? demoNotice('Añadir lugares') : setAdding(true))} style={{ marginTop: 18 }} />
 
         {places.length === 0 ? (
           <Card style={{ marginTop: 18, alignItems: 'center', gap: 8, paddingVertical: 30 }}>

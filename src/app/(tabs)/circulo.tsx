@@ -6,13 +6,14 @@ import React from 'react';
 import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, SectionTitle, styles } from '@/components/ui';
+import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 import { invalidatePlacesCache } from '@/lib/tracking';
 
 export default function CircleScreen() {
-  const { circle, members, session, reloadCircles, reloadCircle } = useApp();
+  const { circle, members, session, reloadCircles, reloadCircle, demo } = useApp();
   const userId = session?.user.id;
   const amAdmin = members.some((m) => m.user_id === userId && m.role === 'admin');
   if (!circle) return null;
@@ -20,6 +21,7 @@ export default function CircleScreen() {
   const inviteText = `Únete a mi círculo "${circle.name}" en Nexlora Radar para que podamos vernos en el mapa y avisarnos si pasa algo.\n\nCódigo: ${circle.invite_code}`;
 
   async function rotate() {
+    if (demo) return demoNotice('Cambiar el código');
     Alert.alert('Nuevo código', 'El código actual dejará de funcionar. Quienes ya están dentro siguen en el círculo.', [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -34,6 +36,7 @@ export default function CircleScreen() {
   }
 
   function removeMember(id: string, name: string) {
+    if (demo) return demoNotice('Expulsar miembros');
     Alert.alert('Expulsar', `¿Sacar a ${name} del círculo? Dejará de ver y de compartir ubicación con este círculo.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -49,6 +52,7 @@ export default function CircleScreen() {
   }
 
   function leave() {
+    if (demo) return demoNotice('Salir del círculo');
     Alert.alert('Salir del círculo', `¿Salir de "${circle!.name}"? Dejarás de ver a sus miembros y ellos a ti.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -84,7 +88,7 @@ export default function CircleScreen() {
             Compártelo solo con personas de confianza. Al unirse, verán tu ubicación.
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
-            <Button title="Compartir" variant="secondary" style={{ flex: 1 }} onPress={() => Share.share({ message: inviteText })} />
+            <Button title="Compartir" variant="secondary" style={{ flex: 1 }} onPress={() => (demo ? demoNotice('Invitar') : Share.share({ message: inviteText }))} />
             {amAdmin ? (
               <Button title="Nuevo código" variant="ghost" style={{ flex: 1, borderWidth: 1, borderColor: '#fff' }} color="#fff" onPress={rotate} />
             ) : null}
@@ -127,7 +131,11 @@ export default function CircleScreen() {
 
         <SectionTitle>Más</SectionTitle>
         <View style={{ gap: 10 }}>
-          <Button title="➕ Crear o unirme a otro círculo" variant="secondary" onPress={() => router.push('/onboarding')} />
+          <Button
+            title="➕ Crear o unirme a otro círculo"
+            variant="secondary"
+            onPress={() => (demo ? demoNotice('Crear o unirse a otros círculos') : router.push('/onboarding'))}
+          />
           <Button title="Salir de este círculo" variant="ghost" color={colors.danger} onPress={leave} />
         </View>
       </ScrollView>

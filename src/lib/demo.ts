@@ -1,0 +1,219 @@
+// Modo demo: un círculo "Familia" con personas simuladas que se mueven por Madrid.
+// Todo vive en memoria: no lee ni escribe en Supabase ni pide permisos de ubicación.
+import { Alert } from 'react-native';
+import { distanceMeters } from './geo';
+import type { Circle, Loc, Member, Place, Profile, RadarEvent } from './types';
+
+export const DEMO_USER_ID = 'demo-me';
+export const DEMO_CIRCLE_ID = 'demo-circle';
+export const DEMO_EMAIL = 'demo@nexlora.app';
+
+type LatLng = [number, number];
+
+type DemoPerson = {
+  id: string;
+  name: string;
+  color: string;
+  role: Member['role'];
+  battery: number;
+  charging: boolean;
+  /** Recorrido en bucle (ida y vuelta). Con un solo punto, la persona está quieta. */
+  route: LatLng[];
+  /** Velocidad simulada en m/s (acelerada para que se note en la demo). */
+  speed: number;
+  /** Desfase en segundos para que no empiecen todos en el mismo punto. */
+  offset: number;
+};
+
+const CASA: LatLng = [40.4112, -3.6752];
+const COLEGIO: LatLng = [40.4206, -3.6702];
+const TRABAJO: LatLng = [40.4346, -3.6905];
+
+const PEOPLE: DemoPerson[] = [
+  { id: DEMO_USER_ID, name: 'Alex', color: '#6C5CE7', role: 'admin', battery: 0.82, charging: false, route: [CASA], speed: 0, offset: 0 },
+  {
+    id: 'demo-marta',
+    name: 'Marta',
+    color: '#E84393',
+    role: 'admin',
+    battery: 0.64,
+    charging: false,
+    route: [CASA, [40.4135, -3.6788], [40.4181, -3.6822], [40.4236, -3.6868], [40.4291, -3.6889], TRABAJO],
+    speed: 11,
+    offset: 40,
+  },
+  { id: 'demo-pablo', name: 'Pablo', color: '#0984E3', role: 'member', battery: 0.14, charging: false, route: [COLEGIO], speed: 0, offset: 0 },
+  {
+    id: 'demo-lucia',
+    name: 'Lucía',
+    color: '#00B894',
+    role: 'member',
+    battery: 0.47,
+    charging: true,
+    route: [[40.4153, -3.6845], [40.4176, -3.6869], [40.4187, -3.6832], [40.4165, -3.6801], [40.4138, -3.6812], [40.4153, -3.6845]],
+    speed: 4,
+    offset: 0,
+  },
+];
+
+const T0 = Date.now() - 3 * 24 * 3600 * 1000;
+
+const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
+
+export const demoCircle: Circle = {
+  id: DEMO_CIRCLE_ID,
+  name: 'Familia',
+  invite_code: 'DEMO26',
+  created_by: DEMO_USER_ID,
+  created_at: new Date(T0).toISOString(),
+};
+
+export const demoPlaces: Place[] = [
+  { id: 'demo-casa', circle_id: DEMO_CIRCLE_ID, name: 'Casa', lat: CASA[0], lng: CASA[1], radius_m: 150, created_by: DEMO_USER_ID, created_at: new Date(T0).toISOString() },
+  { id: 'demo-colegio', circle_id: DEMO_CIRCLE_ID, name: 'Colegio', lat: COLEGIO[0], lng: COLEGIO[1], radius_m: 150, created_by: DEMO_USER_ID, created_at: new Date(T0).toISOString() },
+  { id: 'demo-trabajo', circle_id: DEMO_CIRCLE_ID, name: 'Trabajo de Marta', lat: TRABAJO[0], lng: TRABAJO[1], radius_m: 200, created_by: 'demo-marta', created_at: new Date(T0).toISOString() },
+];
+
+export const demoProfiles: Record<string, Profile> = Object.fromEntries(
+  PEOPLE.map((p) => [p.id, { id: p.id, name: p.name, color: p.color, push_token: null, sharing: true, updated_at: new Date(T0).toISOString() }]),
+);
+
+export const demoMembers: (Member & { profile: Profile })[] = PEOPLE.map((p) => ({
+  circle_id: DEMO_CIRCLE_ID,
+  user_id: p.id,
+  role: p.role,
+  joined_at: new Date(T0).toISOString(),
+  profile: demoProfiles[p.id],
+}));
+
+// ---------------------------------------------------------------------------
+// Movimiento
+// ---------------------------------------------------------------------------
+function routeLength(route: LatLng[]) {
+  let d = 0;
+  for (let i = 1; i < route.length; i++) d += distanceMeters(route[i - 1][0], route[i - 1][1], route[i][0], route[i][1]);
+  return d;
+}
+
+/** Posición de una persona en el instante `ms` (ida y vuelta por su recorrido). */
+function positionAt(p: DemoPerson, ms: number): { lat: number; lng: number; speed: number } {
+  // Pequeño temblor para que las personas quietas parezcan GPS real.
+  const jitter = (k: number) => Math.sin(ms / 7000 + k) * 0.00004;
+  if (p.route.length < 2 || p.speed <= 0) {
+    return { lat: p.route[0][0] + jitter(1), lng: p.route[0][1] + jitter(2), speed: 0 };
+  }
+  const total = routeLength(p.route);
+  // Pausa de 60 s en cada extremo del recorrido (llegar, quedarse un rato y volver).
+  const pause = 60;
+  const leg = total / p.speed;
+  const cycle = 2 * (leg + pause);
+  const t = ((ms / 1000 + p.offset) % cycle + cycle) % cycle;
+  let dist: number;
+  let moving = true;
+  if (t < leg) dist = t * p.speed;
+  else if (t < leg + pause) {
+    dist = total;
+    moving = false;
+  } else if (t < 2 * leg + pause) dist = total - (t - leg - pause) * p.speed;
+  else {
+    dist = 0;
+    moving = false;
+  }
+  const closed = p.route[0][0] === p.route[p.route.length - 1][0] && p.route[0][1] === p.route[p.route.length - 1][1];
+  if (closed) {
+    // Recorridos circulares: siempre hacia delante, sin pausas.
+    dist = ((ms / 1000 + p.offset) * p.speed) % total;
+    moving = true;
+  }
+  for (let i = 1; i < p.route.length; i++) {
+    const [aLat, aLng] = p.route[i - 1];
+    const [bLat, bLng] = p.route[i];
+    const seg = distanceMeters(aLat, aLng, bLat, bLng);
+    if (dist <= seg || i === p.route.length - 1) {
+      const f = seg ? Math.min(1, dist / seg) : 0;
+      return { lat: aLat + (bLat - aLat) * f, lng: aLng + (bLng - aLng) * f, speed: moving ? p.speed : 0 };
+    }
+    dist -= seg;
+  }
+  const last = p.route[p.route.length - 1];
+  return { lat: last[0], lng: last[1], speed: 0 };
+}
+
+export function demoLocations(ms = Date.now()): Record<string, Loc> {
+  const out: Record<string, Loc> = {};
+  for (const p of PEOPLE) {
+    const pos = positionAt(p, ms);
+    // La batería baja poco a poco (y sube si está cargando).
+    const drift = ((ms - T0) / 3_600_000) % 1;
+    const battery = Math.max(0.05, Math.min(1, p.battery + (p.charging ? drift * 0.05 : -drift * 0.02)));
+    out[p.id] = {
+      user_id: p.id,
+      lat: pos.lat,
+      lng: pos.lng,
+      accuracy: p.speed > 0 ? 18 : 12,
+      speed: pos.speed,
+      battery,
+      is_charging: p.charging,
+      updated_at: new Date(ms - 4000).toISOString(),
+    };
+  }
+  return out;
+}
+
+/** Lugar en el que está cada persona (para generar avisos de llegada/salida). */
+export function demoInside(locs: Record<string, Loc>): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  for (const [id, l] of Object.entries(locs)) {
+    const pl = demoPlaces.find((p) => distanceMeters(l.lat, l.lng, p.lat, p.lng) <= p.radius_m);
+    out[id] = pl?.id ?? null;
+  }
+  return out;
+}
+
+/** Recorrido simulado de la última hora, para la ficha de persona. */
+export function demoHistory(id: string): { lat: number; lng: number; recorded_at: string }[] {
+  const p = PEOPLE.find((x) => x.id === id);
+  if (!p) return [];
+  const now = Date.now();
+  const pts: { lat: number; lng: number; recorded_at: string }[] = [];
+  for (let m = 0; m <= 60; m += 1) {
+    const ms = now - m * 60_000;
+    const pos = positionAt(p, ms);
+    pts.push({ lat: pos.lat, lng: pos.lng, recorded_at: new Date(ms).toISOString() });
+  }
+  return pts; // del más reciente al más antiguo, como la consulta real
+}
+
+// ---------------------------------------------------------------------------
+// Avisos
+// ---------------------------------------------------------------------------
+let nextId = 1;
+export function demoEvent(e: Omit<RadarEvent, 'id' | 'circle_id' | 'created_at' | 'place_id' | 'place_name' | 'lat' | 'lng' | 'message'> & Partial<RadarEvent>): RadarEvent {
+  return {
+    id: nextId++,
+    circle_id: DEMO_CIRCLE_ID,
+    place_id: null,
+    place_name: null,
+    lat: null,
+    lng: null,
+    message: null,
+    created_at: new Date().toISOString(),
+    ...e,
+  };
+}
+
+export function demoInitialEvents(): RadarEvent[] {
+  return [
+    demoEvent({ user_id: 'demo-pablo', type: 'low_battery', message: 'Le queda un 14 % de batería', created_at: iso(12 * 60_000) }),
+    demoEvent({ user_id: 'demo-pablo', type: 'arrive', place_id: 'demo-colegio', place_name: 'Colegio', created_at: iso(38 * 60_000) }),
+    demoEvent({ user_id: 'demo-pablo', type: 'leave', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(52 * 60_000) }),
+    demoEvent({ user_id: 'demo-lucia', type: 'checkin', created_at: iso(80 * 60_000) }),
+    demoEvent({ user_id: 'demo-marta', type: 'arrive', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(5 * 3600_000) }),
+    demoEvent({ user_id: 'demo-lucia', type: 'joined', created_at: iso(2 * 24 * 3600_000) }),
+  ];
+}
+
+/** Aviso estándar cuando algo no está disponible en la demo. */
+export function demoNotice(what = 'Esta acción') {
+  Alert.alert('Modo demo', `${what} no está disponible en la demo. Crea una cuenta gratis para usar Nexlora Radar con tu familia.`);
+}

@@ -18,6 +18,12 @@ App de seguridad familiar para iPhone y Android, al estilo de Life360. La gente 
 
 **Tecnología:** Expo SDK 58 (React Native), Supabase (Postgres con seguridad RLS, autenticación y tiempo real) y mapas Leaflet con OpenStreetMap. Los mapas no necesitan claves de Google.
 
+## Demo web
+
+https://lucaslaverde.github.io/nexlora-radar/ → botón **"Probar demo"** (o directamente `?demo` en la URL). Muestra un círculo "Familia" con personas simuladas moviéndose por Madrid, lugares, batería y avisos. Todo es ficticio y vive en memoria: no usa Supabase ni pide la ubicación. El SOS y "Estoy bien" solo se simulan. El código está en `src/lib/demo.ts`.
+
+Publicar la web: `npx expo export -p web --output-dir dist-web`, copiar `index.html` a `404.html`, crear `.nojekyll` y subir el contenido de `dist-web/` a la rama `gh-pages` (el `baseUrl` `/nexlora-radar` está en `app.json`).
+
 ## Puesta en marcha (una sola vez)
 
 ### 1. Servidor: Supabase (gratis)

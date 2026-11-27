@@ -1,17 +1,18 @@
 import Constants from 'expo-constants';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
 import { registerForPush, type PushStatus } from '@/lib/notifications';
+import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { AVATAR_COLORS, colors } from '@/lib/theme';
 import { backgroundAvailable, enableBackground, getPermissionStatus, isExpoGo, isWeb, setSharing, type PermissionStatus } from '@/lib/tracking';
 
 export default function Settings() {
-  const { me, session, reloadMe, signOut } = useApp();
+  const { me, session, reloadMe, signOut, demo, exitDemo } = useApp();
   const [name, setName] = useState(me?.name ?? '');
   const [perm, setPerm] = useState<PermissionStatus | null>(null);
   const [push, setPush] = useState<PushStatus | null>(null);
@@ -20,9 +21,9 @@ export default function Settings() {
 
   useFocusEffect(
     useCallback(() => {
-      getPermissionStatus().then(setPerm).catch(() => {});
+      if (!demo) getPermissionStatus().then(setPerm).catch(() => {});
       setName(me?.name ?? '');
-    }, [me?.name]),
+    }, [me?.name, demo]),
   );
 
   if (!me || !userId) return null;
@@ -30,6 +31,10 @@ export default function Settings() {
   async function saveName() {
     const n = name.trim();
     if (n.length < 2 || n === me!.name) return;
+    if (demo) {
+      setName(me!.name);
+      return demoNotice('Cambiar el nombre');
+    }
     setSavingName(true);
     await supabase.from('profiles').update({ name: n }).eq('id', userId!);
     await reloadMe();
@@ -37,11 +42,13 @@ export default function Settings() {
   }
 
   async function pickColor(c: string) {
+    if (demo) return demoNotice('Cambiar el color');
     await supabase.from('profiles').update({ color: c }).eq('id', userId!);
     reloadMe();
   }
 
   async function toggleSharing(on: boolean) {
+    if (demo) return demoNotice('Pausar la ubicación');
     if (!on) {
       Alert.alert(
         'Pausar ubicación',
@@ -64,6 +71,7 @@ export default function Settings() {
   }
 
   function deleteAccount() {
+    if (demo) return demoNotice('Borrar la cuenta');
     Alert.alert(
       'Borrar cuenta',
       'Se borrarán tu cuenta, tu ubicación, tu historial y tus avisos. No se puede deshacer.',
@@ -119,6 +127,14 @@ export default function Settings() {
         </Card>
 
         <SectionTitle>Privacidad y ubicación</SectionTitle>
+        {demo ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>🧪 Estás en modo demo</Text>
+            <Text style={styles.p}>
+              Las personas, lugares y avisos son ficticios. La demo no usa tu ubicación, no envía notificaciones y no guarda nada.
+            </Text>
+          </Card>
+        ) : (
         <Card style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
             <View style={{ flex: 1 }}>
@@ -163,16 +179,29 @@ export default function Settings() {
             }}
           />
         </Card>
+        )}
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10, marginHorizontal: 4, lineHeight: 17 }}>
           Tu ubicación solo la ven las personas de tus círculos. El historial se borra automáticamente a los 7 días. Puedes
           pausar, salir de un círculo o borrar tu cuenta en cualquier momento.
         </Text>
 
         <SectionTitle>Cuenta</SectionTitle>
-        <View style={{ gap: 10 }}>
-          <Button title="Cerrar sesión" variant="secondary" onPress={signOut} />
-          <Button title="Borrar mi cuenta y mis datos" variant="ghost" color={colors.danger} onPress={deleteAccount} />
-        </View>
+        {demo ? (
+          <View style={{ gap: 10 }}>
+            <Button
+              title="Salir de la demo y crear cuenta"
+              onPress={() => {
+                exitDemo();
+                router.replace('/login');
+              }}
+            />
+          </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Button title="Cerrar sesión" variant="secondary" onPress={signOut} />
+            <Button title="Borrar mi cuenta y mis datos" variant="ghost" color={colors.danger} onPress={deleteAccount} />
+          </View>
+        )}
 
         <Text style={{ color: '#B0B5C1', fontSize: 12, textAlign: 'center', marginTop: 24 }}>
           Nexlora Radar {Constants.expoConfig?.version ?? ''}
