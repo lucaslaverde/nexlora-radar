@@ -49,6 +49,12 @@ type Ctx = {
   exitDemo: () => void;
   /** Añade un aviso simulado (solo en modo demo). */
   addDemoEvent: (e: Parameters<typeof demoEvent>[0]) => void;
+  /** Mensajes del chat sin leer en el círculo activo. */
+  unreadChat: number;
+  /** Avisos nuevos de otros desde la última vez que se abrió Actividad. */
+  newActivity: number;
+  markChatSeen: () => void;
+  markActivitySeen: () => void;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -102,6 +108,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [places, setPlaces] = useState<Place[]>([]);
   const [events, setEvents] = useState<RadarEvent[]>([]);
   const [alert, setAlert] = useState<Alert | null>(null);
+  const [unreadChat, setUnreadChat] = useState(0);
+  const [activitySeenAt, setActivitySeenAt] = useState(Date.now());
 
   // ---------- Modo demo ----------
   const [demo, setDemo] = useState(
@@ -275,6 +283,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     reloadCircle();
   }, [reloadCircle]);
 
+  // ---------- Novedades (chat sin leer y actividad nueva) ----------
+  const chatKey = `radar.chatSeen.${circleId}`;
+  const actKey = `radar.activitySeen.${circleId}`;
+  useEffect(() => {
+    if (!circleId || !userId) {
+      setUnreadChat(0);
+      return;
+    }
+    (async () => {
+      const seenChat = Number(await AsyncStorage.getItem(chatKey)) || Date.now() - 24 * 3600 * 1000;
+      const seenAct = Number(await AsyncStorage.getItem(actKey)) || Date.now();
+      setActivitySeenAt(seenAct);
+      const { count } = await supabase
+        .from('messages')
+        .select('id', { count: 'exact', head: true })
+        .eq('circle_id', circleId)
+        .neq('user_id', userId)
+        .gt('created_at', new Date(seenChat).toISOString());
+      setUnreadChat(count ?? 0);
+    })().catch(() => {});
+  }, [circleId, userId, chatKey, actKey]);
+
+  const markChatSeen = useCallback(() => {
+    setUnreadChat(0);
+    AsyncStorage.setItem(chatKey, String(Date.now())).catch(() => {});
+  }, [chatKey]);
+  const markActivitySeen = useCallback(() => {
+    const t = Date.now();
+    setActivitySeenAt(t);
+    AsyncStorage.setItem(actKey, String(t)).catch(() => {});
+  }, [actKey]);
+  const newActivity = useMemo(
+    () => events.filter((e) => e.user_id !== userId && new Date(e.created_at).getTime() > activitySeenAt).length,
+    [events, userId, activitySeenAt],
+  );
+
   // ---------- Tiempo real ----------
   useEffect(() => {
     if (!circleId || !userId) return;
@@ -315,6 +359,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'circle_members', filter: `circle_id=eq.${circleId}` }, () => {
         reloadCircle();
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `circle_id=eq.${circleId}` }, (payload) => {
+        if ((payload.new as { user_id?: string }).user_id !== userId) setUnreadChat((n) => n + 1);
       })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `circle_id=eq.${circleId}` }, (payload) => {
         const e = payload.new as RadarEvent;
@@ -377,6 +424,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         startDemo,
         exitDemo,
         addDemoEvent,
+        unreadChat: 0,
+        newActivity: 0,
+        markChatSeen: () => {},
+        markActivitySeen: () => {},
       };
     }
     return {
@@ -402,10 +453,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       startDemo,
       exitDemo,
       addDemoEvent,
+      unreadChat,
+      newActivity,
+      markChatSeen,
+      markActivitySeen,
     };
   }, [
     ready, circlesLoaded, session, me, circles, circleId, setCircleId, members, profiles, locations, places, events, alert,
     reloadCircles, reloadCircle, reloadMe, signOut, demo, demoSession, demoLocs, demoEvents, noop, startDemo, exitDemo, addDemoEvent,
+    unreadChat, newActivity, markChatSeen, markActivitySeen,
   ]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;

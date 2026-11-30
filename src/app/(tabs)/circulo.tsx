@@ -152,8 +152,14 @@ export default function CircleScreen() {
                 </Text>
               </Pressable>
               {amAdmin && m.user_id !== userId ? (
-                <Pressable onPress={() => removeMember(m.user_id, m.profile.name)} hitSlop={10}>
-                  <Ionicons name="person-remove-outline" size={20} color={colors.danger} />
+                <Pressable
+                  onPress={() => removeMember(m.user_id, m.profile.name)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Opciones de ${m.profile.name}: expulsar del círculo`}
+                  style={{ padding: 6, borderRadius: 12, backgroundColor: colors.bg }}
+                >
+                  <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />
                 </Pressable>
               ) : null}
             </View>

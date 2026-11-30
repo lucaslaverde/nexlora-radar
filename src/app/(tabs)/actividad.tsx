@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, styles } from '@/components/ui';
@@ -8,8 +8,14 @@ import { describeEvent, isCritical, useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
 export default function Activity() {
-  const { events, profiles, session, reloadCircle } = useApp();
+  const { events, profiles, session, reloadCircle, markActivitySeen } = useApp();
   const [refreshing, setRefreshing] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      markActivitySeen();
+      return () => markActivitySeen();
+    }, [markActivitySeen]),
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>

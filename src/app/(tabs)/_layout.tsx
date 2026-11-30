@@ -4,6 +4,7 @@ import React from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { SafeAreaInsetsContext, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '@/lib/store';
+import { useTourDone } from '@/lib/tour';
 import { isConfigured } from '@/lib/supabase';
 import { colors } from '@/lib/theme';
 
@@ -13,11 +14,12 @@ const icon =
   ({ color, size }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
 
 export default function TabsLayout() {
-  const { ready, session, circlesLoaded, circles, demo } = useApp();
+  const { ready, session, circlesLoaded, circles, demo, unreadChat } = useApp();
   const insets = useSafeAreaInsets();
+  const tourDone = useTourDone();
 
   if (!isConfigured && !demo) return <Redirect href="/setup" />;
-  if (!ready || (session && !circlesLoaded)) {
+  if (!ready || (session && !circlesLoaded) || (session && !demo && tourDone === null)) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
         <ActivityIndicator color={colors.primary} size="large" />
@@ -26,6 +28,7 @@ export default function TabsLayout() {
   }
   if (!session) return <Redirect href="/login" />;
   if (circles.length === 0) return <Redirect href="/onboarding" />;
+  if (!demo && tourDone === false) return <Redirect href="/bienvenida" />;
 
   return (
     <View style={{ flex: 1 }}>
@@ -44,7 +47,10 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Mapa', tabBarIcon: icon('map') }} />
       <Tabs.Screen name="conduccion" options={{ title: 'Conducción', tabBarIcon: icon('car-sport') }} />
       <Tabs.Screen name="seguridad" options={{ title: 'Seguridad', tabBarIcon: icon('shield-checkmark') }} />
-      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: icon('chatbubbles') }} />
+      <Tabs.Screen
+        name="chat"
+        options={{ title: 'Chat', tabBarIcon: icon('chatbubbles'), tabBarBadge: unreadChat ? (unreadChat > 9 ? '9+' : unreadChat) : undefined }}
+      />
       <Tabs.Screen name="circulo" options={{ title: 'Círculo', tabBarIcon: icon('people') }} />
       {/* Se abren desde Círculo y desde el mapa, sin ocupar sitio en la barra. */}
       <Tabs.Screen name="lugares" options={{ title: 'Lugares', href: null }} />

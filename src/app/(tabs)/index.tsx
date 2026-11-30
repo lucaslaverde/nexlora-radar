@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BottomSheet, type SheetLevel } from '@/components/BottomSheet';
 import { RadarMap, type MapPerson, type RadarMapHandle } from '@/components/RadarMap';
 import { Avatar, Battery, Button } from '@/components/ui';
 import { initials } from '@/lib/geo';
@@ -24,7 +25,7 @@ import {
 } from '@/lib/tracking';
 
 export default function MapScreen() {
-  const { session, me, circle, circles, setCircleId, members, locations, places, events, demo, addDemoEvent } = useApp();
+  const { session, me, circle, circles, setCircleId, members, locations, places, events, demo, addDemoEvent, newActivity } = useApp();
   const insets = useSafeAreaInsets();
   const map = useRef<RadarMapHandle>(null);
   const params = useLocalSearchParams<{ focus?: string; t?: string }>();
@@ -32,6 +33,8 @@ export default function MapScreen() {
   const [pickCircle, setPickCircle] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [sheet, setSheet] = useState<SheetLevel>(1);
+  const [selected, setSelected] = useState<string | null>(null);
   const userId = session?.user.id;
 
   useEffect(() => {
@@ -83,6 +86,16 @@ export default function MapScreen() {
   }, [params.focus, params.t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const myLoc = userId ? locations[userId] : undefined;
+
+  /** Tocar a alguien (en la lista o en el mapa): centra el mapa y muestra sus acciones. */
+  function selectPerson(id: string) {
+    const next = selected === id ? null : id;
+    setSelected(next);
+    Haptics.selectionAsync().catch(() => {});
+    const l = locations[id];
+    if (next && l) map.current?.focus(l.lat, l.lng, 16);
+    if (next && sheet === 0) setSheet(1);
+  }
 
   async function askLocation() {
     if (demo) return;
@@ -151,7 +164,7 @@ export default function MapScreen() {
         ref={map}
         people={people}
         places={mapPlaces}
-        onSelectPerson={(id) => router.push({ pathname: '/person/[id]', params: { id } })}
+        onSelectPerson={selectPerson}
       />
 
       {/* Cabecera */}
@@ -182,13 +195,20 @@ export default function MapScreen() {
           </Pressable>
           <Pressable
             onPress={() => router.navigate('/actividad')}
-            accessibilityLabel="Actividad"
+            accessibilityLabel={newActivity ? `Actividad: ${newActivity} avisos nuevos` : 'Actividad'}
             style={{ backgroundColor: '#fff', width: 48, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, elevation: 4 }}
           >
             <Ionicons name="notifications" size={20} color={colors.primary} />
+            {newActivity ? (
+              <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#fff' }}>
+                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{newActivity > 9 ? '9+' : newActivity}</Text>
+              </View>
+            ) : null}
           </Pressable>
           <Pressable
             onPress={() => setSosOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="SOS: pedir ayuda a tu círculo"
             style={{
               backgroundColor: colors.danger,
               paddingHorizontal: 18,
@@ -221,91 +241,101 @@ export default function MapScreen() {
         ) : null}
       </View>
 
-      {/* Botones del mapa */}
-      <View style={{ position: 'absolute', right: 14, bottom: 300, gap: 10 }}>
-        <MapButton icon="scan-outline" onPress={() => map.current?.fitAll()} />
-        <MapButton
-          icon="locate"
-          onPress={() => {
-            if (myLoc) map.current?.focus(myLoc.lat, myLoc.lng, 16);
-            else askLocation();
-          }}
-        />
-      </View>
-
-      {/* Panel de personas */}
-      <View
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: 290,
-          backgroundColor: '#fff',
-          borderTopLeftRadius: 26,
-          borderTopRightRadius: 26,
-          paddingTop: 10,
-          shadowColor: '#000',
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          elevation: 12,
-        }}
+      {/* Panel de personas: se arrastra entre pequeño, medio y completo */}
+      <BottomSheet
+        level={sheet}
+        onLevelChange={setSheet}
+        above={
+          <View style={{ alignItems: 'flex-end', paddingHorizontal: 14, gap: 10 }} pointerEvents="box-none">
+            <MapButton icon="scan-outline" label="Ver a todos" onPress={() => map.current?.fitAll()} />
+            <MapButton
+              icon="locate"
+              label="Ir a mi ubicación"
+              onPress={() => {
+                if (myLoc) map.current?.focus(myLoc.lat, myLoc.lng, 16);
+                else askLocation();
+              }}
+            />
+          </View>
+        }
+        header={
+          <View style={{ paddingHorizontal: 18, paddingBottom: 8 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+              <QuickAction icon="checkmark-circle" label="Estoy bien" tint={colors.success} onPress={checkIn} />
+              <QuickAction icon="navigate" label="Trayecto" tint={colors.primary} onPress={() => router.navigate('/seguridad')} />
+              <QuickAction icon="ellipse-outline" label="Burbuja" tint="#0984E3" onPress={() => router.navigate('/seguridad')} />
+              <QuickAction icon="home" label="Lugares" tint={colors.warning} onPress={() => router.navigate('/lugares')} />
+            </View>
+          </View>
+        }
       >
-        <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 4 }}>
-          <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: colors.text }}>
-            {members.length} {members.length === 1 ? 'persona' : 'personas'}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }} scrollEnabled={sheet > 0}>
+          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 6, marginBottom: 2 }}>
+            {members.length} {members.length === 1 ? 'persona' : 'personas'} en {circle?.name ?? 'el círculo'}
           </Text>
-          <Button title="✅ Estoy bien" variant="secondary" small onPress={checkIn} />
-        </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 16 }}>
           {members.map((m) => {
             const l = locations[m.user_id];
             const isMe = m.user_id === userId;
             const sos = activeSos(m.user_id, events, now);
+            const open = selected === m.user_id;
             return (
-              <Pressable
+              <View
                 key={m.user_id}
-                onPress={() => {
-                  if (l) map.current?.focus(l.lat, l.lng, 16);
+                style={{
+                  marginTop: 6,
+                  borderRadius: 18,
+                  backgroundColor: open ? colors.primarySoft : sos ? colors.dangerSoft : 'transparent',
+                  paddingHorizontal: open || sos ? 10 : 0,
                 }}
-                onLongPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingVertical: 10,
-                  opacity: pressed ? 0.6 : 1,
-                })}
               >
-                <Avatar name={m.profile.name} color={m.profile.color} ring={sos ? colors.danger : undefined} />
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: sos ? colors.danger : colors.text }} numberOfLines={1}>
-                    {m.profile.name}
-                    {isMe ? ' (tú)' : ''}
-                    {sos ? '  🚨 SOS' : ''}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }} numberOfLines={1}>
-                    {statusLine(l, places, myLoc, isMe, m.profile.sharing)}
-                  </Text>
-                </View>
-                {l && m.profile.sharing ? <Battery level={l.battery} charging={l.is_charging} /> : null}
-                <Pressable hitSlop={10} onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })}>
-                  <Ionicons name="chevron-forward" size={18} color="#C2C6D0" />
+                <Pressable
+                  onPress={() => selectPerson(m.user_id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${m.profile.name}. ${statusLine(l, places, myLoc, isMe, m.profile.sharing)}`}
+                  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}
+                >
+                  <Avatar name={m.profile.name} color={m.profile.color} ring={sos ? colors.danger : undefined} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 16, fontWeight: '800', color: sos ? colors.danger : colors.text }} numberOfLines={1}>
+                      {m.profile.name}
+                      {isMe ? ' (tú)' : ''}
+                      {sos ? '  🚨 SOS' : ''}
+                    </Text>
+                    <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }} numberOfLines={1}>
+                      {statusLine(l, places, myLoc, isMe, m.profile.sharing)}
+                    </Text>
+                  </View>
+                  {l && m.profile.sharing ? <Battery level={l.battery} charging={l.is_charging} /> : null}
+                  <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#B6BBC7" />
                 </Pressable>
-              </Pressable>
+                {open ? (
+                  <View style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}>
+                    <PersonAction icon="person" label="Ficha" onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })} />
+                    {!isMe ? <PersonAction icon="chatbubble" label="Mensaje" onPress={() => router.navigate('/chat')} /> : null}
+                    {!isMe && l && m.profile.sharing && !l.bubble_radius_m ? (
+                      <PersonAction icon="car" label="Cómo llegar" onPress={() => directionsTo(l.lat, l.lng)} />
+                    ) : null}
+                    <PersonAction icon="time" label="Historial" onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })} />
+                  </View>
+                ) : null}
+              </View>
             );
           })}
           {members.length === 1 ? (
             <Pressable
               onPress={() => router.navigate('/circulo')}
-              style={{ marginTop: 6, padding: 14, borderRadius: 14, backgroundColor: colors.primarySoft }}
+              style={{ marginTop: 12, padding: 16, borderRadius: 18, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', gap: 12 }}
             >
-              <Text style={{ color: colors.primary, fontWeight: '700' }}>➕ Invita a tu familia con el código {circle?.invite_code}</Text>
+              <Ionicons name="person-add" size={24} color="#fff" />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Invita a tu familia</Text>
+                <Text style={{ color: '#E4E0FF', marginTop: 2 }}>Comparte el código {circle?.invite_code}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
             </Pressable>
           ) : null}
         </ScrollView>
-      </View>
+      </BottomSheet>
 
       <CirclePicker
         open={pickCircle}
@@ -322,10 +352,59 @@ export default function MapScreen() {
   );
 }
 
-function MapButton({ icon, onPress }: { icon: React.ComponentProps<typeof Ionicons>['name']; onPress: () => void }) {
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
+
+function directionsTo(lat: number, lng: number) {
+  const url = Platform.OS === 'ios' ? `http://maps.apple.com/?daddr=${lat},${lng}` : `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+  Linking.openURL(url).catch(() => {});
+}
+
+function QuickAction({ icon, label, tint, onPress }: { icon: IconName; label: string; tint: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ flex: 1, alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: tint + '1F', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={icon} size={24} color={tint} />
+      </View>
+      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function PersonAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        flex: 1,
+        alignItems: 'center',
+        gap: 4,
+        paddingVertical: 10,
+        borderRadius: 14,
+        backgroundColor: '#fff',
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function MapButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
       style={{
         width: 46,
         height: 46,

@@ -1,3 +1,4 @@
+import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,12 +11,20 @@ import type { Message } from '@/lib/types';
 
 /** Chat del círculo, en tiempo real y con aviso push a los demás. */
 export default function ChatScreen() {
-  const { circle, session, profiles, demo } = useApp();
+  const { circle, session, profiles, demo, markChatSeen } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const userId = session?.user.id;
   const list = useRef<FlatList<Message>>(null);
+
+  // Mientras el chat está abierto, todo cuenta como leído.
+  useFocusEffect(
+    useCallback(() => {
+      markChatSeen();
+      return () => markChatSeen();
+    }, [markChatSeen]),
+  );
 
   const load = useCallback(async () => {
     if (!circle || demo) return;

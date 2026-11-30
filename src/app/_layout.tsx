@@ -20,6 +20,7 @@ export default function RootLayout() {
           <Stack.Screen name="login" />
           <Stack.Screen name="onboarding" />
           <Stack.Screen name="setup" />
+          <Stack.Screen name="bienvenida" options={{ gestureEnabled: false }} />
           <Stack.Screen
             name="person/[id]"
             options={{ headerShown: true, title: '', headerBackTitle: 'Atrás', headerTintColor: colors.primary, presentation: 'card' }}
