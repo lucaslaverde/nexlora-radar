@@ -18,6 +18,25 @@ App de seguridad familiar para iPhone y Android, al estilo de Life360. La gente 
 
 **Tecnología:** Expo SDK 58 (React Native), Supabase (Postgres con seguridad RLS, autenticación y tiempo real) y mapas Leaflet con OpenStreetMap. Los mapas no necesitan claves de Google.
 
+## v2: lo de pago de Life360, gratis
+
+| Life360 (de pago) | Nexlora Radar |
+|---|---|
+| Lugares ilimitados | Ilimitados |
+| Historial de 30 días (Gold) | **30 días**, con el recorrido de cada día dibujado en el mapa |
+| Informes de conducción individuales (Gold) | Pestaña **Conducción**: trayectos detectados solos (a partir de 25 km/h), velocidad máxima y media, frenazos, acelerones, exceso de velocidad, uso de la app al volante, puntuación de 0 a 100, resumen semanal por persona y mapa de cada trayecto |
+| Detección de accidentes | Frenazo hasta pararse a más de 50 km/h (GPS, también con la app cerrada) o golpe de más de 4 g (acelerómetro, con la app abierta) → «¿Estás bien?» con 60 s → aviso a todos tus círculos. Tiene un modo simulacro |
+| SOS | Con cuenta atrás o **silencioso**, y **SMS a contactos de emergencia** sin la app. Llama al número local (123 Colombia, 112 Europa, 911…) |
+| Bubbles | **Burbujas** de 1 a 25 km, de 1 a 24 h. La posición se redondea en el móvil y el SOS rompe la burbuja |
+| No-show alerts | «Avísame si X no llega a Y antes de las HH:MM». Lo vigila el servidor cada minuto (pg_cron) y también avisa si llegó a tiempo |
+| Compartir llegada | «Voy hacia Casa, llego en ~12 min» |
+| Chat del círculo | Pestaña **Chat**, en tiempo real y con push |
+| Avisos inteligentes | Cada persona elige qué avisos recibe; los críticos llegan siempre |
+
+**Lo que una app no puede dar** (son servicios con personas o seguros detrás): central 24 h con agentes, grúa y asistencia en carretera, seguro de móvil robado y protección de identidad. En su lugar: llamada al número de emergencias local y SMS a tus contactos.
+
+**Base de datos:** después de `supabase/schema.sql`, ejecuta `supabase/v2.sql` en el SQL Editor.
+
 ## Demo web
 
 https://lucaslaverde.github.io/nexlora-radar/ → botón **"Probar demo"** (o directamente `?demo` en la URL). Muestra un círculo "Familia" con personas simuladas moviéndose por Madrid, lugares, batería y avisos. Todo es ficticio y vive en memoria: no usa Supabase ni pide la ubicación. El SOS y "Estoy bien" solo se simulan. El código está en `src/lib/demo.ts`.
@@ -29,7 +48,7 @@ Publicar la web: `npx expo export -p web --output-dir dist-web`, copiar `index.h
 ### 1. Servidor: Supabase (gratis)
 
 1. Crea un proyecto en https://supabase.com.
-2. Ve a **SQL Editor → New query**, pega todo el contenido de `supabase/schema.sql` y pulsa **Run**.
+2. Ve a **SQL Editor → New query**, pega todo el contenido de `supabase/schema.sql` y pulsa **Run**. Después haz lo mismo con `supabase/v2.sql`.
 3. Ve a **Authentication → Sign In / Providers → Email** y desactiva **"Confirm email"**. Así, para las pruebas, la cuenta funciona sin tener que confirmar el correo.
 4. Ve a **Settings → API**, copia la **Project URL** y la clave **anon / publishable** y pégalas en `src/config.ts`.
 

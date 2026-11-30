@@ -1,17 +1,18 @@
 // Versión web del mapa: el mismo Leaflet, dentro de un iframe en lugar de un WebView.
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { MAP_HTML, type MapPerson, type MapPlace, type RadarMapHandle } from './mapShared';
-export type { MapPerson, MapPlace, RadarMapHandle };
+import { MAP_HTML, type MapPerson, type MapPlace, type MapRoute, type RadarMapHandle } from './mapShared';
+export type { MapPerson, MapPlace, MapRoute, RadarMapHandle };
 
 type Props = {
   people: MapPerson[];
   places: MapPlace[];
+  route?: MapRoute;
   onSelectPerson?: (id: string) => void;
   onSelectPlace?: (id: string) => void;
 };
 
 export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
-  { people, places, onSelectPerson, onSelectPlace },
+  { people, places, route = null, onSelectPerson, onSelectPlace },
   ref,
 ) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -41,8 +42,8 @@ export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
   }, []);
 
   useEffect(() => {
-    if (loaded) post('update', { people, places });
-  }, [loaded, people, places]);
+    if (loaded) post('update', { people, places, route });
+  }, [loaded, people, places, route]);
 
   return (
     <iframe

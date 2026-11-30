@@ -4,7 +4,7 @@ import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, styles } from '@/components/ui';
 import { timeAgo } from '@/lib/geo';
-import { describeEvent, useApp } from '@/lib/store';
+import { describeEvent, isCritical, useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
 export default function Activity() {
@@ -46,7 +46,7 @@ export default function Activity() {
           const p = profiles[e.user_id];
           const who = e.user_id === session?.user.id ? 'Tú' : (p?.name ?? 'Alguien');
           const d = describeEvent(e, who);
-          const sos = e.type === 'sos';
+          const sos = isCritical(e.type);
           return (
             <Pressable
               onPress={() => router.navigate({ pathname: '/', params: { focus: e.user_id, t: String(Date.now()) } })}

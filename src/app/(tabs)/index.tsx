@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RadarMap, type MapPerson, type RadarMapHandle } from '@/components/RadarMap';
 import { Avatar, Battery, Button } from '@/components/ui';
 import { initials } from '@/lib/geo';
+import { callEmergency, emergencyNumber, emergencyText, sendEmergency, smsContacts } from '@/lib/emergency';
 import { activeSos, isStale, statusLine } from '@/lib/status';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
@@ -62,6 +63,8 @@ export default function MapScreen() {
             me: m.user_id === userId,
             stale: isStale(l, now),
             sos: !!activeSos(m.user_id, events, now),
+            bubble: l.bubble_radius_m ?? null,
+            driving: l.activity === 'driving',
           };
         }),
     [members, locations, userId, events, now],
@@ -176,6 +179,13 @@ export default function MapScreen() {
               {circle?.name ?? 'Círculo'}
             </Text>
             <Ionicons name="chevron-down" size={18} color={colors.muted} />
+          </Pressable>
+          <Pressable
+            onPress={() => router.navigate('/actividad')}
+            accessibilityLabel="Actividad"
+            style={{ backgroundColor: '#fff', width: 48, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, elevation: 4 }}
+          >
+            <Ionicons name="notifications" size={20} color={colors.primary} />
           </Pressable>
           <Pressable
             onPress={() => setSosOpen(true)}
@@ -388,6 +398,9 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [count, setCount] = useState(5);
   const [state, setState] = useState<'counting' | 'sending' | 'sent' | 'error'>('counting');
   const [err, setErr] = useState('');
+  const [sent, setSent] = useState<{ lat?: number; lng?: number }>({});
+  const { me } = useApp();
+  const num = emergencyNumber();
 
   useEffect(() => {
     if (!open) return;
@@ -419,19 +432,10 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       return;
     }
     try {
-      const pos = await currentPosition();
-      if (pos) await reportLocation(pos, { force: true });
-      // El SOS va a TODOS tus círculos.
-      const { error } = await supabase.from('events').insert(
-        circles.map((c) => ({
-          circle_id: c.id,
-          user_id: session.user.id,
-          type: 'sos',
-          lat: pos?.coords.latitude ?? null,
-          lng: pos?.coords.longitude ?? null,
-        })),
-      );
-      if (error) throw error;
+      // El SOS va a TODOS tus círculos y rompe la burbuja si la había.
+      const r = await sendEmergency(session.user.id, 'sos');
+      if (!r.ok) throw new Error(r.error);
+      setSent({ lat: r.lat, lng: r.lng });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setState('sent');
     } catch (e) {
@@ -465,7 +469,18 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 ? 'Modo demo: no se ha avisado a nadie. En la app real, todo tu círculo recibiría un aviso con tu ubicación. Pulsa "Estoy bien" para cancelarlo.'
                 : 'Tu círculo ha recibido un aviso con tu ubicación. Si estás en peligro, llama a emergencias.'}
             </Text>
-            {demo ? null : <Button title="📞 Llamar al 112" variant="danger" onPress={() => Linking.openURL('tel:112')} />}
+            {demo ? null : <Button title={`📞 Llamar al ${num}`} variant="danger" onPress={callEmergency} />}
+            {demo ? null : (
+              <Button
+                title="💬 Avisar por SMS a mis contactos"
+                variant="secondary"
+                onPress={async () => {
+                  const r = await smsContacts(emergencyText('sos', me?.name ?? 'Yo', sent.lat, sent.lng));
+                  if (r === 'no_contacts') Alert.alert('Sin contactos', 'Añádelos en la pestaña Seguridad → Contactos de emergencia.');
+                  if (r === 'unavailable') Alert.alert('No disponible', 'Este dispositivo no puede enviar SMS.');
+                }}
+              />
+            )}
             <Button title="Cerrar" variant="secondary" onPress={onClose} />
           </>
         )}
@@ -473,7 +488,7 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
           <>
             <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', textAlign: 'center' }}>No se pudo enviar el SOS</Text>
             <Text style={{ color: '#fff', textAlign: 'center' }}>{err}</Text>
-            <Button title="📞 Llamar al 112" variant="secondary" onPress={() => Linking.openURL('tel:112')} />
+            <Button title={`📞 Llamar al ${num}`} variant="secondary" onPress={callEmergency} />
             <Button title="Reintentar" variant="secondary" onPress={send} />
             <Button title="Cerrar" variant="ghost" color="#fff" style={{ borderWidth: 2, borderColor: '#fff' }} onPress={onClose} />
           </>

@@ -5,6 +5,9 @@ export type Profile = {
   push_token: string | null;
   sharing: boolean;
   updated_at: string;
+  bubble_radius_m?: number | null;
+  bubble_until?: string | null;
+  prefs?: { mute?: string[] } | null;
 };
 
 export type Circle = {
@@ -31,6 +34,9 @@ export type Loc = {
   battery: number | null;
   is_charging: boolean | null;
   updated_at: string;
+  /** Si no es null, la posición es aproximada (burbuja de este radio). */
+  bubble_radius_m?: number | null;
+  activity?: 'driving' | null;
 };
 
 export type Place = {
@@ -44,7 +50,20 @@ export type Place = {
   created_at: string;
 };
 
-export type EventType = 'arrive' | 'leave' | 'sos' | 'checkin' | 'low_battery' | 'joined';
+export type EventType =
+  | 'arrive'
+  | 'leave'
+  | 'sos'
+  | 'checkin'
+  | 'low_battery'
+  | 'joined'
+  | 'crash'
+  | 'no_show'
+  | 'on_time'
+  | 'speeding'
+  | 'eta'
+  | 'bubble'
+  | 'trip';
 
 export type RadarEvent = {
   id: number;
@@ -56,5 +75,49 @@ export type RadarEvent = {
   lat: number | null;
   lng: number | null;
   message: string | null;
+  created_at: string;
+};
+
+export type Trip = {
+  id: string;
+  user_id: string;
+  started_at: string;
+  ended_at: string;
+  start_lat: number | null;
+  start_lng: number | null;
+  end_lat: number | null;
+  end_lng: number | null;
+  start_place: string | null;
+  end_place: string | null;
+  distance_m: number;
+  duration_s: number;
+  top_speed: number;
+  avg_speed: number;
+  hard_brakes: number;
+  rapid_accels: number;
+  speeding_s: number;
+  phone_use_s: number;
+  score: number;
+  path: [number, number][];
+};
+
+export type Message = {
+  id: number;
+  circle_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+};
+
+export type ArrivalCheck = {
+  id: string;
+  circle_id: string;
+  target_user: string;
+  place_id: string;
+  place_name: string;
+  due_at: string;
+  due_label: string | null;
+  created_by: string;
+  status: 'pending' | 'arrived' | 'missed' | 'cancelled';
   created_at: string;
 };

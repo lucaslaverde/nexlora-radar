@@ -185,6 +185,8 @@ export default function Settings() {
           pausar, salir de un círculo o borrar tu cuenta en cualquier momento.
         </Text>
 
+        <NotifPrefs />
+
         <SectionTitle>Cuenta</SectionTitle>
         {demo ? (
           <View style={{ gap: 10 }}>
@@ -236,5 +238,51 @@ function StatusRow({
         {ok ? okText : badText}
       </Text>
     </Pressable>
+  );
+}
+
+const NOTIF_TYPES: [string, string][] = [
+  ['arrive', 'Llegadas a lugares'],
+  ['leave', 'Salidas de lugares'],
+  ['checkin', '«Estoy bien»'],
+  ['eta', 'Trayectos compartidos'],
+  ['on_time', 'Llegó a tiempo'],
+  ['low_battery', 'Batería baja'],
+  ['speeding', 'Exceso de velocidad'],
+  ['bubble', 'Burbujas'],
+  ['chat', 'Mensajes del chat'],
+  ['joined', 'Nuevos miembros'],
+];
+
+/** Qué avisos push recibo. SOS, accidentes y «no llegó» llegan siempre. */
+function NotifPrefs() {
+  const { me, session, reloadMe, demo } = useApp();
+  const mute = new Set(me?.prefs?.mute ?? []);
+  async function toggle(type: string, on: boolean) {
+    if (demo || !session) return demoNotice('Preferencias de avisos');
+    const next = new Set(mute);
+    if (on) next.delete(type);
+    else next.add(type);
+    await supabase
+      .from('profiles')
+      .update({ prefs: { ...(me?.prefs ?? {}), mute: [...next] } })
+      .eq('id', session.user.id);
+    reloadMe();
+  }
+  return (
+    <>
+      <SectionTitle>Avisos que quiero recibir</SectionTitle>
+      <Card style={{ gap: 2 }}>
+        {NOTIF_TYPES.map(([type, label], i) => (
+          <View key={type} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
+            <Text style={{ flex: 1, fontSize: 15, color: colors.text }}>{label}</Text>
+            <Switch value={!mute.has(type)} onValueChange={(v) => toggle(type, v)} trackColor={{ true: colors.primary }} />
+          </View>
+        ))}
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>
+          SOS, posibles accidentes y «no llegó a tiempo» llegan siempre: no se pueden apagar.
+        </Text>
+      </Card>
+    </>
   );
 }

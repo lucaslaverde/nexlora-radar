@@ -73,6 +73,37 @@ export default function CircleScreen() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <Text style={styles.h1}>{circle.name}</Text>
 
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+          {(
+            [
+              ['home', 'Lugares', '/lugares'],
+              ['notifications', 'Actividad', '/actividad'],
+              ['settings', 'Ajustes', '/ajustes'],
+            ] as const
+          ).map(([ic, label, href]) => (
+            <Pressable
+              key={href}
+              onPress={() => router.navigate(href)}
+              style={({ pressed }) => ({
+                flex: 1,
+                backgroundColor: '#fff',
+                borderRadius: 18,
+                paddingVertical: 14,
+                alignItems: 'center',
+                gap: 6,
+                opacity: pressed ? 0.7 : 1,
+                shadowColor: '#1B2559',
+                shadowOpacity: 0.06,
+                shadowRadius: 10,
+                elevation: 2,
+              })}
+            >
+              <Ionicons name={ic} size={24} color={colors.primary} />
+              <Text style={{ fontWeight: '700', color: colors.text }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+
         <Card style={{ marginTop: 18, alignItems: 'center', gap: 10, backgroundColor: colors.primary }}>
           <Text style={{ color: '#E4E0FF', fontWeight: '600' }}>Código de invitación</Text>
           <Pressable

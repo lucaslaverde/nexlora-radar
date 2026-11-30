@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { describeEvent, useApp } from '@/lib/store';
+import { describeEvent, isCritical, useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
 /** Aviso que aparece arriba cuando alguien del círculo llega, sale o pide ayuda. */
@@ -11,13 +11,13 @@ export function AlertBanner() {
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
-    if (!alert || alert.event.type === 'sos') return; // el SOS se queda hasta que lo cierres
+    if (!alert || isCritical(alert.event.type)) return; // SOS, accidente y "no llegó" se quedan hasta cerrarlos
     const t = setTimeout(dismissAlert, 6000);
     return () => clearTimeout(t);
   }, [alert, dismissAlert]);
 
   if (!alert) return null;
-  const sos = alert.event.type === 'sos';
+  const sos = isCritical(alert.event.type);
   const d = describeEvent(alert.event, alert.who);
 
   return (

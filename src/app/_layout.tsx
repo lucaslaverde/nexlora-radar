@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlertBanner } from '@/components/AlertBanner';
+import { CrashGuard } from '@/components/CrashGuard';
 import { AppProvider } from '@/lib/store';
 import { colors } from '@/lib/theme';
 
@@ -23,8 +24,13 @@ export default function RootLayout() {
             name="person/[id]"
             options={{ headerShown: true, title: '', headerBackTitle: 'Atrás', headerTintColor: colors.primary, presentation: 'card' }}
           />
+          <Stack.Screen
+            name="trip/[id]"
+            options={{ headerShown: true, title: 'Trayecto', headerBackTitle: 'Atrás', headerTintColor: colors.primary }}
+          />
         </Stack>
         <AlertBanner />
+        <CrashGuard />
       </AppProvider>
     </SafeAreaProvider>
   );

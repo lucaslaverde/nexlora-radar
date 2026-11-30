@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { RadarMap } from '@/components/RadarMap';
+import { callEmergency, emergencyNumber } from '@/lib/emergency';
 import { Avatar, Battery, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters, formatDistance, timeAgo } from '@/lib/geo';
 import { activeSos, placeAt, statusLine } from '@/lib/status';
@@ -22,21 +24,43 @@ export default function PersonScreen() {
   const myLoc = session ? locations[session.user.id] : undefined;
   const sos = activeSos(id, events);
 
+  const [day, setDay] = useState(0); // 0 = hoy, 1 = ayer… hasta 29
+  const days = useMemo(
+    () =>
+      Array.from({ length: 30 }, (_, i) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() - i);
+        return d;
+      }),
+    [],
+  );
+
   useEffect(() => {
     if (demo) {
-      setHistory(demoHistory(id));
+      setHistory(day === 0 ? demoHistory(id) : []);
       return;
     }
-    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const from = days[day];
+    const to = new Date(from.getTime() + 24 * 3600 * 1000);
     supabase
       .from('location_history')
       .select('lat,lng,recorded_at')
       .eq('user_id', id)
-      .gte('recorded_at', since)
+      .gte('recorded_at', from.toISOString())
+      .lt('recorded_at', to.toISOString())
       .order('recorded_at', { ascending: false })
-      .limit(300)
+      .limit(1000)
       .then(({ data }) => setHistory((data ?? []) as Point[]));
-  }, [id, demo]);
+  }, [id, demo, day, days]);
+
+  const route = useMemo(
+    () =>
+      history.length
+        ? { points: [...history].reverse().map((h) => [h.lat, h.lng] as [number, number]), color: profiles[id]?.color ?? colors.primary, key: `${id}-${day}-${history.length}` }
+        : null,
+    [history, id, day, profiles],
+  );
 
   // Resumen del día: tramos en lugares conocidos y kilómetros recorridos.
   const summary = useMemo(() => {
@@ -82,7 +106,7 @@ export default function PersonScreen() {
         <Card style={{ marginTop: 18, backgroundColor: colors.danger }}>
           <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>🚨 SOS activo</Text>
           <Text style={{ color: '#FFE3E3', marginTop: 4 }}>Enviado {timeAgo(sos.created_at)}. Contacta con {p.name} cuanto antes.</Text>
-          <Button title="📞 Llamar al 112" variant="secondary" style={{ marginTop: 12 }} onPress={() => Linking.openURL('tel:112')} />
+          <Button title={`📞 Llamar al ${emergencyNumber()}`} variant="secondary" style={{ marginTop: 12 }} onPress={callEmergency} />
         </Card>
       ) : null}
 
@@ -92,7 +116,35 @@ export default function PersonScreen() {
         </View>
       ) : null}
 
-      <SectionTitle>Últimas 24 horas</SectionTitle>
+      <SectionTitle>Historial (30 días)</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
+        {days.map((d, i) => (
+          <Pressable
+            key={i}
+            onPress={() => setDay(i)}
+            style={{
+              paddingVertical: 8,
+              paddingHorizontal: 12,
+              borderRadius: 12,
+              backgroundColor: day === i ? colors.primary : '#fff',
+              borderWidth: 1,
+              borderColor: day === i ? colors.primary : colors.border,
+            }}
+          >
+            <Text style={{ color: day === i ? '#fff' : colors.text, fontWeight: '700' }}>
+              {i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      <View style={{ height: 260, borderRadius: 20, overflow: 'hidden', marginBottom: 12, backgroundColor: '#E8ECF2' }}>
+        <RadarMap people={[]} places={places.map((pl) => ({ id: pl.id, name: pl.name, lat: pl.lat, lng: pl.lng, radius: pl.radius_m }))} route={route} />
+        {!history.length ? (
+          <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
+            <Text style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12, color: colors.muted, fontWeight: '600' }}>Sin recorrido ese día</Text>
+          </View>
+        ) : null}
+      </View>
       <Card style={{ gap: 10 }}>
         <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>
           {history.length ? `${formatDistance(summary.km * 1000)} recorridos` : 'Sin recorrido registrado'}

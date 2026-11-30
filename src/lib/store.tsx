@@ -68,8 +68,26 @@ export function describeEvent(e: RadarEvent, who: string): { icon: string; title
       return { icon: '🔋', title: `${who} tiene poca batería` };
     case 'joined':
       return { icon: '👋', title: `${who} se unió al círculo` };
+    case 'crash':
+      return { icon: '💥', title: `Posible accidente de ${who}` };
+    case 'no_show':
+      return { icon: '⏰', title: `${who} no llegó a ${e.place_name ?? 'su destino'} a tiempo` };
+    case 'on_time':
+      return { icon: '✅', title: `${who} llegó a tiempo a ${e.place_name ?? 'su destino'}` };
+    case 'speeding':
+      return { icon: '🚗', title: `${who} fue a mucha velocidad` };
+    case 'eta':
+      return { icon: '🧭', title: `${who} va hacia ${e.place_name ?? 'un lugar'}` };
+    case 'bubble':
+      return { icon: '🫧', title: `${who} activó una burbuja` };
+    case 'trip':
+      return { icon: '🚙', title: `${who} terminó un trayecto` };
   }
+  return { icon: '🔔', title: `Aviso de ${who}` };
 }
+
+/** Avisos críticos: se quedan en pantalla y suenan como emergencia. */
+export const isCritical = (t: RadarEvent['type']) => t === 'sos' || t === 'crash' || t === 'no_show';
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -304,7 +322,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (e.user_id === userId) return;
         const who = profilesRef.current[e.user_id]?.name ?? 'Alguien';
         setAlert({ id: e.id, event: e, who });
-        if (e.type === 'sos') {
+        if (isCritical(e.type)) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
         } else {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -312,7 +330,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // Si la app está en segundo plano, el push del servidor ya avisa.
         if (AppState.currentState !== 'active') {
           const d = describeEvent(e, who);
-          localNotify(`${d.icon} ${d.title}`, e.message ?? 'Abre Nexlora Radar', e.type === 'sos');
+          localNotify(`${d.icon} ${d.title}`, e.message ?? 'Abre Nexlora Radar', isCritical(e.type));
         }
       })
       .subscribe();

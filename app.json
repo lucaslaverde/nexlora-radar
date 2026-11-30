@@ -55,7 +55,13 @@
           "color": "#6C5CE7"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Nexlora Radar usa el movimiento del móvil mientras conduces para detectar posibles accidentes y avisar a tu familia."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,

@@ -42,10 +42,14 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Mapa', tabBarIcon: icon('map') }} />
-      <Tabs.Screen name="lugares" options={{ title: 'Lugares', tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="actividad" options={{ title: 'Actividad', tabBarIcon: icon('notifications') }} />
+      <Tabs.Screen name="conduccion" options={{ title: 'Conducción', tabBarIcon: icon('car-sport') }} />
+      <Tabs.Screen name="seguridad" options={{ title: 'Seguridad', tabBarIcon: icon('shield-checkmark') }} />
+      <Tabs.Screen name="chat" options={{ title: 'Chat', tabBarIcon: icon('chatbubbles') }} />
       <Tabs.Screen name="circulo" options={{ title: 'Círculo', tabBarIcon: icon('people') }} />
-      <Tabs.Screen name="ajustes" options={{ title: 'Ajustes', tabBarIcon: icon('settings') }} />
+      {/* Se abren desde Círculo y desde el mapa, sin ocupar sitio en la barra. */}
+      <Tabs.Screen name="lugares" options={{ title: 'Lugares', href: null }} />
+      <Tabs.Screen name="actividad" options={{ title: 'Actividad', href: null }} />
+      <Tabs.Screen name="ajustes" options={{ title: 'Ajustes', href: null }} />
     </Tabs>
       </SafeAreaInsetsContext.Provider>
     </View>

@@ -7,6 +7,9 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
+import { getBubble, snapToBubble } from './bubble';
+import { checkCrashTimeout } from './crash';
+import { processDriving } from './driving';
 import { distanceMeters } from './geo';
 import { isConfigured, supabase } from './supabase';
 import type { Place } from './types';
@@ -106,12 +109,27 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
 
   sending = true;
   try {
-    const { latitude: lat, longitude: lng } = loc.coords;
+    await checkCrashTimeout().catch(() => {});
+    const { latitude: exactLat, longitude: exactLng } = loc.coords;
+    const { circleIds, places } = await getPlaces(userId);
+
+    // Conducción: se procesa con TODAS las lecturas (antes del ahorro de envíos).
+    let driving = false;
+    try {
+      const r = await processDriving(userId, loc, { places, circleIds });
+      driving = r.driving;
+      if (r.modeChanged) setDrivingMode(driving).catch(() => {});
+    } catch {}
+
+    // Burbuja: solo se envía una zona aproximada.
+    const bubble = await getBubble();
+    const { lat, lng } = bubble ? snapToBubble(exactLat, exactLng, bubble.radius) : { lat: exactLat, lng: exactLng };
+
     const last = await readJSON<{ lat: number; lng: number; t: number } | null>(K.lastSent, null);
     const moved = last ? distanceMeters(last.lat, last.lng, lat, lng) : Infinity;
     const elapsed = last ? Date.now() - last.t : Infinity;
-    // Ahorro: no enviar si casi no te has movido y se envió hace poco.
-    if (!opts.force && moved < 20 && elapsed < 60_000) return;
+    // Ahorro: no enviar si casi no te has movido y se envió hace poco (conduciendo, más a menudo).
+    if (!opts.force && (driving ? moved < 10 && elapsed < 10_000 : moved < 20 && elapsed < 60_000)) return;
 
     let battery: number | null = null;
     let charging: boolean | null = null;
@@ -126,23 +144,25 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
       user_id: userId,
       lat,
       lng,
-      accuracy: loc.coords.accuracy,
-      speed: loc.coords.speed != null && loc.coords.speed >= 0 ? loc.coords.speed : null,
+      accuracy: bubble ? bubble.radius : loc.coords.accuracy,
+      speed: bubble ? null : loc.coords.speed != null && loc.coords.speed >= 0 ? loc.coords.speed : null,
       battery,
       is_charging: charging,
+      bubble_radius_m: bubble ? bubble.radius : null,
+      activity: driving && !bubble ? 'driving' : null,
       updated_at: new Date(loc.timestamp || Date.now()).toISOString(),
     });
     await AsyncStorage.setItem(K.lastSent, JSON.stringify({ lat, lng, t: Date.now() }));
 
-    // Historial: como mucho cada 2 minutos o cada 150 m.
+    // Historial (30 días): como mucho cada 2 minutos o cada 150 m.
     const lh = await readJSON<{ lat: number; lng: number; t: number } | null>(K.lastHistory, null);
     if (!lh || Date.now() - lh.t > 120_000 || distanceMeters(lh.lat, lh.lng, lat, lng) > 150) {
       await supabase.from('location_history').insert({ user_id: userId, lat, lng });
       await AsyncStorage.setItem(K.lastHistory, JSON.stringify({ lat, lng, t: Date.now() }));
     }
 
-    const { circleIds, places } = await getPlaces(userId);
-    await checkGeofences(userId, lat, lng, acc, places);
+    // Con burbuja no se avisa de llegadas y salidas (sería revelar dónde estás).
+    if (!bubble) await checkGeofences(userId, exactLat, exactLng, acc, places);
     await checkBattery(userId, battery, charging, circleIds);
   } finally {
     sending = false;
@@ -228,30 +248,60 @@ export async function enableBackground(): Promise<boolean> {
   return true;
 }
 
-async function startBackground() {
+let drivingMode = false;
+
+function backgroundOptions(driving: boolean): Location.LocationTaskOptions {
+  const common = {
+    pausesUpdatesAutomatically: false,
+    showsBackgroundLocationIndicator: true,
+    foregroundService: {
+      notificationTitle: 'Nexlora Radar',
+      notificationBody: driving ? 'Conduciendo: registrando el trayecto' : 'Compartiendo tu ubicación con tu círculo',
+      notificationColor: '#6C5CE7',
+      killServiceOnDestroy: false,
+    },
+  };
+  // Conduciendo: lecturas cada pocos segundos (velocidad, frenazos, accidentes).
+  // Parado o caminando: modo ahorro de batería.
+  return driving
+    ? {
+        ...common,
+        accuracy: Location.Accuracy.High,
+        distanceInterval: 15,
+        timeInterval: 4_000,
+        deferredUpdatesInterval: 0,
+        activityType: Location.ActivityType.AutomotiveNavigation,
+      }
+    : {
+        ...common,
+        accuracy: Location.Accuracy.Balanced,
+        distanceInterval: 40,
+        timeInterval: 30_000,
+        deferredUpdatesInterval: 30_000,
+        deferredUpdatesDistance: 40,
+        activityType: Location.ActivityType.Other,
+      };
+}
+
+async function startBackground(force = false) {
   if (!backgroundAvailable) return;
   try {
     const started = await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK);
-    if (started) return;
-    await Location.startLocationUpdatesAsync(LOCATION_TASK, {
-      accuracy: Location.Accuracy.Balanced,
-      distanceInterval: 50,
-      timeInterval: 60_000,
-      deferredUpdatesInterval: 60_000,
-      deferredUpdatesDistance: 50,
-      pausesUpdatesAutomatically: false,
-      activityType: Location.ActivityType.Other,
-      showsBackgroundLocationIndicator: true,
-      foregroundService: {
-        notificationTitle: 'Nexlora Radar',
-        notificationBody: 'Compartiendo tu ubicación con tu círculo',
-        notificationColor: '#6C5CE7',
-        killServiceOnDestroy: false,
-      },
-    });
+    if (started && !force) return;
+    await Location.startLocationUpdatesAsync(LOCATION_TASK, backgroundOptions(drivingMode));
   } catch (e) {
     console.warn('No se pudo iniciar el segundo plano', e);
   }
+}
+
+/** Cambia el GPS a modo conducción (más lecturas) o a modo ahorro. */
+export async function setDrivingMode(on: boolean) {
+  if (drivingMode === on) return;
+  drivingMode = on;
+  if (!backgroundAvailable) return;
+  try {
+    if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) await startBackground(true);
+  } catch {}
 }
 
 async function stopBackground() {

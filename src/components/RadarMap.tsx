@@ -10,18 +10,19 @@ type WebViewRef = { injectJavaScript: (js: string) => void };
 type WebViewMessage = { nativeEvent: { data: string } };
 const WebView = RNWebView as unknown as React.ComponentType<Record<string, unknown> & { ref?: React.Ref<WebViewRef> }>;
 
-import { MAP_HTML as HTML, type MapPerson, type MapPlace, type RadarMapHandle } from './mapShared';
-export type { MapPerson, MapPlace, RadarMapHandle };
+import { MAP_HTML as HTML, type MapPerson, type MapPlace, type MapRoute, type RadarMapHandle } from './mapShared';
+export type { MapPerson, MapPlace, MapRoute, RadarMapHandle };
 
 type Props = {
   people: MapPerson[];
   places: MapPlace[];
+  route?: MapRoute;
   onSelectPerson?: (id: string) => void;
   onSelectPlace?: (id: string) => void;
 };
 
 export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
-  { people, places, onSelectPerson, onSelectPlace },
+  { people, places, route = null, onSelectPerson, onSelectPlace },
   ref,
 ) {
   const web = useRef<WebViewRef>(null);
@@ -34,9 +35,9 @@ export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
 
   useEffect(() => {
     if (!loaded) return;
-    const payload = JSON.stringify({ people, places }).replace(/</g, '\\u003c');
+    const payload = JSON.stringify({ people, places, route }).replace(/</g, '\\u003c');
     web.current?.injectJavaScript(`window.update(${payload});true;`);
-  }, [loaded, people, places]);
+  }, [loaded, people, places, route]);
 
   return (
     <View style={StyleSheet.absoluteFill}>
