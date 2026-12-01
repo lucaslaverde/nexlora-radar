@@ -18,7 +18,7 @@ export default function Activity() {
   );
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={[]}>
       <FlatList
         data={events}
         keyExtractor={(e) => String(e.id)}

@@ -6,6 +6,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, styles } from '@/components/ui';
 import { registerForPush } from '@/lib/notifications';
+import { supabase } from '@/lib/supabase';
+import { TERMS_VERSION } from './terminos';
 import { useApp } from '@/lib/store';
 import { colors } from '@/lib/theme';
 import { markTourDone } from '@/lib/tour';
@@ -42,6 +44,7 @@ export default function Welcome() {
   const last = step === SLIDES.length;
 
   async function finish() {
+    if (session) { const { error } = await supabase.rpc('accept_terms', { version: TERMS_VERSION }); void error; }
     await markTourDone();
     router.replace('/');
   }
@@ -69,7 +72,16 @@ export default function Welcome() {
         {!last ? (
           <Button title="Siguiente" onPress={() => setStep(step + 1)} />
         ) : (
-          <Button title="Empezar a usar Nexlora Radar" onPress={finish} />
+          <>
+            <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+              Al continuar aceptas los{' '}
+              <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/terminos')}>
+                Términos y condiciones
+              </Text>
+              , que explican la ubicación y el check-in de cámara.
+            </Text>
+            <Button title="Acepto y quiero empezar" onPress={finish} />
+          </>
         )}
         {step > 0 ? <Button title="Atrás" variant="ghost" onPress={() => setStep(step - 1)} /> : null}
       </View>

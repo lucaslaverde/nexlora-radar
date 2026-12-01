@@ -36,7 +36,7 @@ export default function Places() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={[]}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
         <Text style={styles.h1}>Lugares</Text>
         <Text style={[styles.p, { marginTop: 6 }]}>

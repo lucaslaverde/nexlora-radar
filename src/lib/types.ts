@@ -8,6 +8,8 @@ export type Profile = {
   bubble_radius_m?: number | null;
   bubble_until?: string | null;
   prefs?: { mute?: string[] } | null;
+  camera_consent?: boolean | null;
+  terms_accepted_at?: string | null;
 };
 
 export type Circle = {

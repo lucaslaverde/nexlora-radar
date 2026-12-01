@@ -8,6 +8,7 @@ import { BottomSheet, type SheetLevel } from '@/components/BottomSheet';
 import { RadarMap, type MapPerson, type RadarMapHandle } from '@/components/RadarMap';
 import { Avatar, Battery, Button } from '@/components/ui';
 import { initials } from '@/lib/geo';
+import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber, emergencyText, sendEmergency, smsContacts } from '@/lib/emergency';
 import { activeSos, isStale, statusLine } from '@/lib/status';
 import { useApp } from '@/lib/store';
@@ -314,6 +315,9 @@ export default function MapScreen() {
                     {!isMe ? <PersonAction icon="chatbubble" label="Mensaje" onPress={() => router.navigate('/chat')} /> : null}
                     {!isMe && l && m.profile.sharing && !l.bubble_radius_m ? (
                       <PersonAction icon="car" label="Cómo llegar" onPress={() => directionsTo(l.lat, l.lng)} />
+                    ) : null}
+                    {!isMe && cameraReady() && m.profile.camera_consent && circle ? (
+                      <PersonAction icon="videocam" label="Cámara" onPress={() => requestCheckin(circle.id, m.user_id, m.profile.name)} />
                     ) : null}
                     <PersonAction icon="time" label="Historial" onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })} />
                   </View>

@@ -35,7 +35,21 @@ App de seguridad familiar para iPhone y Android, al estilo de Life360. La gente 
 
 **Lo que una app no puede dar** (son servicios con personas o seguros detrás): central 24 h con agentes, grúa y asistencia en carretera, seguro de móvil robado y protección de identidad. En su lugar: llamada al número de emergencias local y SMS a tus contactos.
 
-**Base de datos:** después de `supabase/schema.sql`, ejecuta `supabase/v2.sql` en el SQL Editor.
+
+
+## v3: check-in de cámara (con consentimiento)
+
+Una videollamada en directo para ver que un familiar está bien, pensada para seguridad. **La cámara nunca se enciende sola.** Requiere 3 aceptaciones: entrar al círculo, aceptar los términos (se muestran al crear la cuenta) y activar el permiso en Ajustes; y además, aceptar **cada** petición en el momento.
+
+- Pides el check-in desde la ficha de la persona o su tarjeta en el mapa.
+- A su móvil le suena como una llamada: **Aceptar** o **Rechazar**.
+- Si acepta, comparte cámara + audio hasta **10 minutos**; puede colgar cuando quiera y ve el indicador de cámara encendida.
+- Límite: **2 peticiones por persona y día** (lo controla la base de datos).
+- Si **no contesta** en 1 minuto, al que lo pidió le llega "no contestó" (útil cuando alguien lleva rato sin responder).
+- Solo funciona en la **app instalada** (usa WebRTC nativo). En el navegador no está disponible.
+- Tecnología: WebRTC (react-native-webrtc) + señalización por el tiempo real de Supabase. STUN de Google y un TURN público de reserva; si en alguna red el vídeo no conecta, habría que poner un TURN propio.
+
+**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql` y `supabase/v3.sql`.
 
 ## Demo web
 

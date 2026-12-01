@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { RadarMap } from '@/components/RadarMap';
+import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber } from '@/lib/emergency';
 import { Avatar, Battery, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters, formatDistance, timeAgo } from '@/lib/geo';
@@ -16,7 +17,7 @@ type Point = { lat: number; lng: number; recorded_at: string };
 /** Ficha de una persona: estado, batería, cómo llegar y recorrido de hoy. */
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { profiles, locations, places, events, session, demo } = useApp();
+  const { profiles, locations, places, events, session, demo, circle } = useApp();
   const [history, setHistory] = useState<Point[]>([]);
   const p = profiles[id];
   const loc = locations[id];
@@ -110,9 +111,12 @@ export default function PersonScreen() {
         </Card>
       ) : null}
 
-      {!isMe && loc && p.sharing ? (
+      {!isMe ? (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
-          <Button title="🧭 Cómo llegar" style={{ flex: 1 }} onPress={directions} />
+          {loc && p.sharing ? <Button title="🧭 Cómo llegar" style={{ flex: 1 }} onPress={directions} /> : null}
+          {cameraReady() && p.camera_consent && circle ? (
+            <Button title="📹 Check-in de cámara" variant="secondary" style={{ flex: 1 }} onPress={() => requestCheckin(circle.id, id, p.name)} />
+          ) : null}
         </View>
       ) : null}
 

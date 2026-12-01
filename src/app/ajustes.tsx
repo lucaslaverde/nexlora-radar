@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
+import { cameraReady } from '@/lib/camera';
 import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -91,7 +92,7 @@ export default function Settings() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    <SafeAreaView style={styles.screen} edges={[]}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
         <Text style={styles.h1}>Ajustes</Text>
 
@@ -181,9 +182,11 @@ export default function Settings() {
         </Card>
         )}
         <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10, marginHorizontal: 4, lineHeight: 17 }}>
-          Tu ubicación solo la ven las personas de tus círculos. El historial se borra automáticamente a los 7 días. Puedes
+          Tu ubicación solo la ven las personas de tus círculos. El historial se borra automáticamente a los 30 días. Puedes
           pausar, salir de un círculo o borrar tu cuenta en cualquier momento.
         </Text>
+
+        <CameraConsent />
 
         <NotifPrefs />
 
@@ -238,6 +241,36 @@ function StatusRow({
         {ok ? okText : badText}
       </Text>
     </Pressable>
+  );
+}
+
+function CameraConsent() {
+  const { me, session, reloadMe, demo } = useApp();
+  const userId = session?.user.id;
+  async function toggle(on: boolean) {
+    if (demo || !userId) return;
+    await supabase.from('profiles').update({ camera_consent: on }).eq('id', userId);
+    reloadMe();
+  }
+  return (
+    <>
+      <SectionTitle>Check-in de cámara</SectionTitle>
+      <Card style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Permitir que me pidan check-in</Text>
+            <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
+              Tu círculo podrá pedirte una videollamada en directo (máx. 2 al día, 10 min). Cada vez tú decides si aceptas; la cámara nunca se enciende sola.
+            </Text>
+          </View>
+          <Switch value={!!me?.camera_consent} onValueChange={toggle} trackColor={{ true: colors.primary }} />
+        </View>
+        {!cameraReady() ? (
+          <Text style={{ color: colors.warning, fontSize: 13, fontWeight: '600' }}>Solo funciona en la app instalada, no en el navegador.</Text>
+        ) : null}
+        <Button title="Ver términos y condiciones" variant="ghost" onPress={() => router.push('/terminos')} />
+      </Card>
+    </>
   );
 }
 

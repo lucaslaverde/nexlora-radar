@@ -52,10 +52,6 @@ export default function TabsLayout() {
         options={{ title: 'Chat', tabBarIcon: icon('chatbubbles'), tabBarBadge: unreadChat ? (unreadChat > 9 ? '9+' : unreadChat) : undefined }}
       />
       <Tabs.Screen name="circulo" options={{ title: 'Círculo', tabBarIcon: icon('people') }} />
-      {/* Se abren desde Círculo y desde el mapa, sin ocupar sitio en la barra. */}
-      <Tabs.Screen name="lugares" options={{ title: 'Lugares', href: null }} />
-      <Tabs.Screen name="actividad" options={{ title: 'Actividad', href: null }} />
-      <Tabs.Screen name="ajustes" options={{ title: 'Ajustes', href: null }} />
     </Tabs>
       </SafeAreaInsetsContext.Provider>
     </View>
