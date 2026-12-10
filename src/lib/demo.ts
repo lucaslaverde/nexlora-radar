@@ -23,6 +23,8 @@ type DemoPerson = {
   speed: number;
   /** Desfase en segundos para que no empiecen todos en el mismo punto. */
   offset: number;
+  /** Foto de perfil (cara real de prueba), como en Life360. */
+  photo: string;
 };
 
 const CASA: LatLng = [40.4112, -3.6752];
@@ -30,7 +32,7 @@ const COLEGIO: LatLng = [40.4206, -3.6702];
 const TRABAJO: LatLng = [40.4346, -3.6905];
 
 const PEOPLE: DemoPerson[] = [
-  { id: DEMO_USER_ID, name: 'Alex', color: '#6C5CE7', role: 'admin', battery: 0.82, charging: false, route: [CASA], speed: 0, offset: 0 },
+  { id: DEMO_USER_ID, name: 'Alex', color: '#6C5CE7', role: 'admin', battery: 0.82, charging: false, route: [CASA], speed: 0, offset: 0, photo: 'https://randomuser.me/api/portraits/men/32.jpg' },
   {
     id: 'demo-marta',
     name: 'Marta',
@@ -41,8 +43,9 @@ const PEOPLE: DemoPerson[] = [
     route: [CASA, [40.4135, -3.6788], [40.4181, -3.6822], [40.4236, -3.6868], [40.4291, -3.6889], TRABAJO],
     speed: 11,
     offset: 40,
+    photo: 'https://randomuser.me/api/portraits/women/65.jpg',
   },
-  { id: 'demo-pablo', name: 'Pablo', color: '#0984E3', role: 'member', battery: 0.14, charging: false, route: [COLEGIO], speed: 0, offset: 0 },
+  { id: 'demo-pablo', name: 'Pablo', color: '#0984E3', role: 'member', battery: 0.14, charging: false, route: [COLEGIO], speed: 0, offset: 0, photo: 'https://randomuser.me/api/portraits/men/44.jpg' },
   {
     id: 'demo-lucia',
     name: 'Lucía',
@@ -53,6 +56,7 @@ const PEOPLE: DemoPerson[] = [
     route: [[40.4153, -3.6845], [40.4176, -3.6869], [40.4187, -3.6832], [40.4165, -3.6801], [40.4138, -3.6812], [40.4153, -3.6845]],
     speed: 4,
     offset: 0,
+    photo: 'https://randomuser.me/api/portraits/women/90.jpg',
   },
 ];
 
@@ -75,7 +79,7 @@ export const demoPlaces: Place[] = [
 ];
 
 export const demoProfiles: Record<string, Profile> = Object.fromEntries(
-  PEOPLE.map((p) => [p.id, { id: p.id, name: p.name, color: p.color, push_token: null, sharing: true, updated_at: new Date(T0).toISOString() }]),
+  PEOPLE.map((p) => [p.id, { id: p.id, name: p.name, color: p.color, avatar_url: p.photo, push_token: null, sharing: true, updated_at: new Date(T0).toISOString() }]),
 );
 
 export const demoMembers: (Member & { profile: Profile })[] = PEOPLE.map((p) => ({

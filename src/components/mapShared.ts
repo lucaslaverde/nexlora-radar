@@ -14,6 +14,8 @@ export type MapPerson = {
   bubble?: number | null;
   driving?: boolean;
   selected?: boolean;
+  /** Foto de perfil para la burbuja del mapa (como Life360). */
+  photo?: string | null;
 };
 export type MapPlace = { id: string; name: string; lat: number; lng: number; radius: number };
 /** Recorrido dibujado (historial o trayecto en coche). */
@@ -27,9 +29,10 @@ export const MAP_HTML = `<!doctype html><html><head>
 <style>
 html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
 .p{position:relative;width:60px;height:74px;transition:transform .15s ease}
-.p .av{position:relative;width:46px;height:46px;margin:0 auto;border-radius:50%;border:3px solid #fff;
+.p .av{position:relative;width:46px;height:46px;margin:0 auto;border-radius:50%;border:3px solid #fff;overflow:hidden;
   box-shadow:0 4px 12px rgba(20,10,60,.28),0 1px 3px rgba(0,0,0,.2);
   display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;letter-spacing:-.3px}
+.p .av img{width:100%;height:100%;object-fit:cover;display:block}
 .p .t{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:0;height:0;
   border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #fff;filter:drop-shadow(0 2px 1px rgba(20,10,60,.2))}
 .p .nm{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:#fff;color:#15162B;
@@ -68,8 +71,9 @@ function icon(p){
   var badge=p.driving?'<div class="dr">🚗</div>':(p.bubble?'<div class="dr">🫧</div>':'');
   var pulse=p.sos?'<div class="pulse"></div>':'';
   var first=esc(p.name.split(' ')[0]);
+  var inner=p.photo?'<img src="'+esc(p.photo)+'"/>':esc(p.initials);
   return L.divIcon({className:'',iconSize:[60,74],iconAnchor:[30,54],
-    html:'<div class="'+cls+'">'+pulse+'<div class="av" style="background:'+esc(p.color)+'">'+esc(p.initials)+'</div><div class="t"></div>'+badge+'<div class="nm">'+first+'</div></div>'});
+    html:'<div class="'+cls+'">'+pulse+'<div class="av" style="background:'+esc(p.color)+'">'+inner+'</div><div class="t"></div>'+badge+'<div class="nm">'+first+'</div></div>'});
 }
 window.update=function(d){
   var seen={};

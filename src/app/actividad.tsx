@@ -69,7 +69,7 @@ export default function Activity() {
               })}
             >
               <View>
-                <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={42} />
+                <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={42} photo={p?.avatar_url} />
                 <Text style={{ position: 'absolute', right: -6, bottom: -6, fontSize: 18 }}>{d.icon}</Text>
               </View>
               <View style={{ flex: 1 }}>

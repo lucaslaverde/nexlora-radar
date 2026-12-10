@@ -140,7 +140,7 @@ export default function CircleScreen() {
                 borderTopColor: colors.border,
               }}
             >
-              <Avatar name={m.profile.name} color={m.profile.color} />
+              <Avatar name={m.profile.name} color={m.profile.color} photo={m.profile.avatar_url} />
               <Pressable style={{ flex: 1 }} onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })}>
                 <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>
                   {m.profile.name}

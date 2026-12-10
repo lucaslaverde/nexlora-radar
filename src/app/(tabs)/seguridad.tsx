@@ -329,7 +329,7 @@ function NoShowSection({ userId }: { userId: string }) {
           {members.map((m) => (
             <Pressable key={m.user_id} onPress={() => setTarget(m.user_id)} style={{ opacity: target && target !== m.user_id ? 0.45 : 1 }}>
               <View style={{ alignItems: 'center', gap: 4 }}>
-                <Avatar name={m.profile.name} color={m.profile.color} size={42} ring={target === m.user_id ? colors.primary : undefined} />
+                <Avatar name={m.profile.name} color={m.profile.color} size={42} photo={m.profile.avatar_url} ring={target === m.user_id ? colors.primary : undefined} />
                 <Text style={{ fontSize: 12, color: colors.text }}>{m.user_id === userId ? 'Yo' : m.profile.name}</Text>
               </View>
             </Pressable>

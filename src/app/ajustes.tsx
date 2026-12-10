@@ -99,7 +99,7 @@ export default function Settings() {
         <SectionTitle>Tu perfil</SectionTitle>
         <Card style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar name={me.name} color={me.color} size={56} />
+            <Avatar name={me.name} color={me.color} size={56} photo={me.avatar_url} />
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{me.name}</Text>
               <Text style={{ color: colors.muted }}>{session?.user.email}</Text>

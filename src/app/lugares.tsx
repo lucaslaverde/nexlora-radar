@@ -76,7 +76,7 @@ export default function Places() {
                   {inside.length ? (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
                       {inside.map((m) => (
-                        <Avatar key={m.user_id} name={m.profile.name} color={m.profile.color} size={28} />
+                        <Avatar key={m.user_id} name={m.profile.name} color={m.profile.color} size={28} photo={m.profile.avatar_url} />
                       ))}
                       <Text style={{ color: colors.success, fontFamily: font.semibold, marginLeft: 4 }}>
                         {inside.length === 1 ? 'está aquí' : 'están aquí'}

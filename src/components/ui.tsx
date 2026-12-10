@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -19,13 +20,18 @@ export function Avatar({
   size = 46,
   ring,
   elevated,
+  photo,
 }: {
   name: string;
   color: string;
   size?: number;
   ring?: string;
   elevated?: boolean;
+  /** Foto de perfil; si falta, se muestran las iniciales sobre el color. */
+  photo?: string | null;
 }) {
+  // Como en Life360: la foto va en un círculo con un aro del color de la persona.
+  const ringColor = ring ?? (photo ? color : undefined);
   return (
     <View
       style={{
@@ -35,12 +41,17 @@ export function Avatar({
         backgroundColor: color,
         alignItems: 'center',
         justifyContent: 'center',
-        borderWidth: ring ? 3 : 0,
-        borderColor: ring,
+        borderWidth: ringColor ? Math.max(2, size * 0.055) : 0,
+        borderColor: ringColor,
+        overflow: 'hidden',
         ...(elevated ? shadow(1) : null),
       }}
     >
-      <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: size * 0.38, letterSpacing: -0.3 }}>{initials(name)}</Text>
+      {photo ? (
+        <Image source={{ uri: photo }} style={{ width: '100%', height: '100%', borderRadius: size / 2 }} resizeMode="cover" />
+      ) : (
+        <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: size * 0.38, letterSpacing: -0.3 }}>{initials(name)}</Text>
+      )}
     </View>
   );
 }

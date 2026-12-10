@@ -161,7 +161,7 @@ export default function ChatScreen() {
               return (
                 <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
                   <View style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end', maxWidth: '84%' }}>
-                    {!mine ? <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={30} /> : null}
+                    {!mine ? <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={30} photo={p?.avatar_url} /> : null}
                     <Pressable
                       onLongPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});

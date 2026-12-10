@@ -94,7 +94,7 @@ export default function PersonScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
       <Stack.Screen options={{ title: p.name }} />
       <View style={{ alignItems: 'center', gap: 8 }}>
-        <Avatar name={p.name} color={p.color} size={88} ring={sos ? colors.danger : undefined} />
+        <Avatar name={p.name} color={p.color} size={88} photo={p.avatar_url} ring={sos ? colors.danger : undefined} />
         <Text style={styles.h1}>
           {p.name}
           {isMe ? ' (tú)' : ''}

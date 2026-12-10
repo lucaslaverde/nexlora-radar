@@ -49,7 +49,7 @@ export default function TripScreen() {
       </View>
       <View style={{ padding: 20, gap: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          {p ? <Avatar name={p.name} color={p.color} /> : null}
+          {p ? <Avatar name={p.name} color={p.color} photo={p.avatar_url} /> : null}
           <View style={{ flex: 1 }}>
             <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{p?.name ?? 'Trayecto'}</Text>
             <Text style={{ color: colors.muted }}>

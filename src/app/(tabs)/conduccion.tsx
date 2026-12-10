@@ -133,7 +133,7 @@ export default function DrivingScreen() {
               <Pressable key={m.user_id} onPress={() => setWho(who === m.user_id ? null : m.user_id)}>
                 <Card style={{ gap: 10, borderWidth: who === m.user_id ? 2 : 0, borderColor: colors.primary }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                    <Avatar name={m.profile.name} color={m.profile.color} />
+                    <Avatar name={m.profile.name} color={m.profile.color} photo={m.profile.avatar_url} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ fontSize: 16, fontFamily: font.extrabold, color: colors.text }}>
                         {m.profile.name}

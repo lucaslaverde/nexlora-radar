@@ -2,6 +2,8 @@ export type Profile = {
   id: string;
   name: string;
   color: string;
+  /** Foto de perfil (URL). Si no hay, se muestran las iniciales. */
+  avatar_url?: string | null;
   push_token: string | null;
   sharing: boolean;
   updated_at: string;

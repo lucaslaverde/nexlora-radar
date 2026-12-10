@@ -61,6 +61,7 @@ export default function MapScreen() {
             name: m.profile.name,
             initials: initials(m.profile.name),
             color: m.profile.color,
+            photo: m.profile.avatar_url ?? null,
             lat: l.lat,
             lng: l.lng,
             accuracy: l.accuracy,
@@ -300,7 +301,7 @@ export default function MapScreen() {
                   accessibilityLabel={`${m.profile.name}. ${statusLine(l, places, myLoc, isMe, m.profile.sharing)}`}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}
                 >
-                  <Avatar name={m.profile.name} color={m.profile.color} ring={sos ? colors.danger : undefined} />
+                  <Avatar name={m.profile.name} color={m.profile.color} photo={m.profile.avatar_url} ring={sos ? colors.danger : undefined} />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 16, fontFamily: font.extrabold, color: sos ? colors.danger : colors.text }} numberOfLines={1}>
                       {m.profile.name}
