@@ -51,13 +51,14 @@ html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system
   border-radius:999px;padding:4px 9px 4px 6px;box-shadow:0 2px 8px rgba(20,10,60,.16);white-space:nowrap}
 .pl .pin{width:16px;height:16px;border-radius:50%;background:#ECE8FE;display:flex;align-items:center;justify-content:center;font-size:9px}
 .leaflet-control-attribution{font-size:8px;opacity:.6}
-.leaflet-tile-pane{filter:saturate(.92)}
+/* Suaviza el mapa de calles para un look moderno y limpio, tipo Life360 (no recargado). */
+.leaflet-tile-pane{filter:saturate(.82) brightness(1.04) contrast(.96)}
 </style></head><body><div id="map"></div><script>
 var map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([40.4168,-3.7038],5);
-// Esri Light Gray Canvas: mapa limpio y muy neutro, sin claves, para que resalten los avatares.
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
-  maxZoom:16,attribution:'© Esri'}).addTo(map);
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
+// Esri World Street Map: mapa real con calles, parques verdes y agua azul, sin claves ni tokens.
+// Un filtro CSS lo suaviza para que se vea moderno y limpio, como el de Life360.
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
+  maxZoom:18,attribution:'© Esri'}).addTo(map);
 var people={},acc={},places={},fitted=false,route=null,routeKey='';
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage({radar:s},'*')}
