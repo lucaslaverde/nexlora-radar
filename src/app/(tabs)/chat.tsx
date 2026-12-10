@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
-import { Avatar, Card, styles } from '@/components/ui';
+import { Avatar, styles } from '@/components/ui';
 import { pickAndUploadPhoto } from '@/lib/chatPhotos';
+import { demoMessages } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { colors, font, radius, shadow } from '@/lib/theme';
@@ -33,7 +34,11 @@ export default function ChatScreen() {
   );
 
   const load = useCallback(async () => {
-    if (!circle || demo) return;
+    if (demo) {
+      setMessages(demoMessages());
+      return;
+    }
+    if (!circle) return;
     const { data } = await supabase
       .from('messages')
       .select('*')
@@ -68,7 +73,22 @@ export default function ChatScreen() {
 
   async function send(image_url?: string) {
     const body = text.trim();
-    if ((!body && !image_url) || !circle || !userId || sending) return;
+    if ((!body && !image_url) || sending) return;
+    if (demo) {
+      const m: Message = {
+        id: Date.now(),
+        circle_id: circle?.id ?? 'demo-circle',
+        user_id: userId ?? 'demo-me',
+        body: body || null,
+        image_url: image_url ?? null,
+        reactions: {},
+        created_at: new Date().toISOString(),
+      };
+      setMessages((cur) => [m, ...cur]);
+      if (!image_url) setText('');
+      return;
+    }
+    if (!circle || !userId) return;
     setSending(true);
     const { data, error } = await supabase
       .from('messages')
@@ -83,6 +103,10 @@ export default function ChatScreen() {
   }
 
   async function addPhoto() {
+    if (demo) {
+      send(`https://picsum.photos/seed/nex${Date.now()}/500/500`);
+      return;
+    }
     if (!userId || uploading) return;
     setUploading(true);
     const r = await pickAndUploadPhoto(userId);
@@ -106,6 +130,7 @@ export default function ChatScreen() {
         return { ...x, reactions: next };
       }),
     );
+    if (demo) return;
     await supabase.rpc('set_reaction', { msg: m.id, emoji: mine ? '' : emoji });
   }
 
@@ -116,12 +141,7 @@ export default function ChatScreen() {
           <Text style={styles.h1}>Chat</Text>
           <Text style={[styles.p, { marginTop: 2 }]}>{circle?.name ?? ''} · solo lo ven los del círculo</Text>
         </View>
-        {demo ? (
-          <Card style={{ margin: 20, backgroundColor: colors.warningSoft }}>
-            <Text style={{ color: colors.text, fontFamily: font.semibold }}>Modo demo: el chat necesita una cuenta real.</Text>
-          </Card>
-        ) : (
-          <FlatList
+        <FlatList
             ref={list}
             inverted
             data={messages}
@@ -199,9 +219,7 @@ export default function ChatScreen() {
               );
             }}
           />
-        )}
-        {!demo ? (
-          <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: '#fff', alignItems: 'flex-end' }}>
+        <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: '#fff', alignItems: 'flex-end' }}>
             <Pressable
               onPress={addPhoto}
               disabled={uploading}
@@ -228,7 +246,6 @@ export default function ChatScreen() {
               <Ionicons name="send" size={18} color="#fff" />
             </Pressable>
           </View>
-        ) : null}
       </KeyboardAvoidingView>
 
       {/* Barra de reacciones */}

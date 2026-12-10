@@ -2,7 +2,7 @@
 // Todo vive en memoria: no lee ni escribe en Supabase ni pide permisos de ubicación.
 import { Alert } from 'react-native';
 import { distanceMeters } from './geo';
-import type { Circle, Loc, Member, Place, Profile, RadarEvent, Trip } from './types';
+import type { Circle, Loc, Member, Message, Place, Profile, RadarEvent, Trip } from './types';
 
 export const DEMO_USER_ID = 'demo-me';
 export const DEMO_CIRCLE_ID = 'demo-circle';
@@ -170,18 +170,51 @@ export function demoInside(locs: Record<string, Loc>): Record<string, string | n
   return out;
 }
 
-/** Recorrido simulado de la última hora, para la ficha de persona. */
-export function demoHistory(id: string): { lat: number; lng: number; recorded_at: string }[] {
+/** Recorrido simulado para la ficha de persona (cualquier día de los últimos 30). */
+export function demoHistory(id: string, day = 0): { lat: number; lng: number; recorded_at: string }[] {
   const p = PEOPLE.find((x) => x.id === id);
   if (!p) return [];
-  const now = Date.now();
+  // Hoy: la última hora y media hasta ahora. Días anteriores: una franja de mañana.
+  let base: number;
+  if (day === 0) base = Date.now();
+  else {
+    const d = new Date();
+    d.setHours(10, 30, 0, 0);
+    d.setDate(d.getDate() - day);
+    base = d.getTime();
+  }
   const pts: { lat: number; lng: number; recorded_at: string }[] = [];
-  for (let m = 0; m <= 60; m += 1) {
-    const ms = now - m * 60_000;
+  for (let m = 0; m <= 90; m += 1) {
+    const ms = base - m * 60_000;
     const pos = positionAt(p, ms);
     pts.push({ lat: pos.lat, lng: pos.lng, recorded_at: new Date(ms).toISOString() });
   }
   return pts; // del más reciente al más antiguo, como la consulta real
+}
+
+/** Conversación de ejemplo para que el chat no salga vacío en la demo (con fotos y reacciones). */
+export function demoMessages(): Message[] {
+  const mk = (
+    id: number,
+    user: string,
+    minAgo: number,
+    body: string | null,
+    image_url: string | null = null,
+    reactions: Record<string, string> = {},
+  ): Message => ({ id, circle_id: DEMO_CIRCLE_ID, user_id: user, body, image_url, reactions, created_at: iso(minAgo * 60_000) });
+  // De más reciente a más antiguo (la lista del chat va invertida).
+  return [
+    mk(120, DEMO_USER_ID, 3, 'Voy para allá 👍', null, { 'demo-lucia': '❤️' }),
+    mk(119, 'demo-pablo', 18, '¿Alguien me recoge del cole a las 5? 🙏'),
+    mk(118, DEMO_USER_ID, 24, 'Yo voy, no te preocupes', null, { 'demo-pablo': '❤️' }),
+    mk(117, 'demo-lucia', 40, 'Mirad qué bonito está el parque hoy 🌳', 'https://picsum.photos/seed/nexpark/500/500', { [DEMO_USER_ID]: '😮', 'demo-marta': '❤️' }),
+    mk(116, 'demo-marta', 62, 'Llegué al trabajo, día largo 😮‍💨'),
+    mk(115, DEMO_USER_ID, 65, '¡Ánimo! 💪', null, { 'demo-marta': '❤️' }),
+    mk(114, 'demo-marta', 70, 'Tráfico fatal esta mañana 🚗', 'https://picsum.photos/seed/nexroad/500/500', { [DEMO_USER_ID]: '😢' }),
+    mk(113, 'demo-lucia', 120, 'Yo ya desayuné 🥐'),
+    mk(112, 'demo-pablo', 130, 'Me quedé casi sin batería otra vez 😅', null, { 'demo-marta': '😂', 'demo-lucia': '😂' }),
+    mk(111, 'demo-marta', 180, 'Buenos días, familia ☀️', null, { [DEMO_USER_ID]: '❤️', 'demo-lucia': '❤️', 'demo-pablo': '👍' }),
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -203,13 +236,31 @@ export function demoEvent(e: Omit<RadarEvent, 'id' | 'circle_id' | 'created_at' 
 }
 
 export function demoInitialEvents(): RadarEvent[] {
+  const H = 3600_000;
   return [
+    // --- Hoy ---
+    demoEvent({ user_id: DEMO_USER_ID, type: 'checkin', created_at: iso(4 * 60_000) }),
     demoEvent({ user_id: 'demo-pablo', type: 'low_battery', message: 'Le queda un 14 % de batería', created_at: iso(12 * 60_000) }),
+    demoEvent({ user_id: 'demo-marta', type: 'speeding', message: 'Iba a 103 km/h en la M-30', created_at: iso(22 * 60_000) }),
     demoEvent({ user_id: 'demo-pablo', type: 'arrive', place_id: 'demo-colegio', place_name: 'Colegio', created_at: iso(38 * 60_000) }),
     demoEvent({ user_id: 'demo-pablo', type: 'leave', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(52 * 60_000) }),
     demoEvent({ user_id: 'demo-lucia', type: 'checkin', created_at: iso(80 * 60_000) }),
-    demoEvent({ user_id: 'demo-marta', type: 'arrive', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(5 * 3600_000) }),
-    demoEvent({ user_id: 'demo-lucia', type: 'joined', created_at: iso(2 * 24 * 3600_000) }),
+    demoEvent({ user_id: 'demo-marta', type: 'trip', message: 'Casa → Trabajo · 9,1 km · 26 min', created_at: iso(95 * 60_000) }),
+    demoEvent({ user_id: 'demo-marta', type: 'on_time', place_name: 'Trabajo', message: 'Llegó a tiempo', created_at: iso(96 * 60_000) }),
+    demoEvent({ user_id: 'demo-lucia', type: 'bubble', message: 'Compartió una zona aproximada', created_at: iso(140 * 60_000) }),
+    demoEvent({ user_id: DEMO_USER_ID, type: 'nudge', message: 'Preguntaste a Pablo si está bien', created_at: iso(150 * 60_000) }),
+    demoEvent({ user_id: 'demo-pablo', type: 'checkin', created_at: iso(152 * 60_000) }),
+    demoEvent({ user_id: 'demo-marta', type: 'arrive', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(5 * H) }),
+    demoEvent({ user_id: 'demo-lucia', type: 'arrive', place_id: 'demo-colegio', place_name: 'Colegio', created_at: iso(6 * H) }),
+    // --- Ayer ---
+    demoEvent({ user_id: 'demo-marta', type: 'no_show', place_name: 'Casa', message: 'No llegó a Casa antes de las 20:00', created_at: iso(20 * H) }),
+    demoEvent({ user_id: 'demo-marta', type: 'arrive', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(19 * H) }),
+    demoEvent({ user_id: DEMO_USER_ID, type: 'trip', message: 'Casa → Centro · 12,8 km · 31 min', created_at: iso(22 * H) }),
+    demoEvent({ user_id: 'demo-pablo', type: 'arrive', place_id: 'demo-casa', place_name: 'Casa', created_at: iso(23 * H) }),
+    demoEvent({ user_id: 'demo-pablo', type: 'leave', place_id: 'demo-colegio', place_name: 'Colegio', created_at: iso(24 * H) }),
+    demoEvent({ user_id: 'demo-lucia', type: 'checkin', created_at: iso(26 * H) }),
+    // --- Hace 2 días ---
+    demoEvent({ user_id: 'demo-lucia', type: 'joined', created_at: iso(2 * 24 * H) }),
   ];
 }
 

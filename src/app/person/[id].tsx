@@ -39,7 +39,7 @@ export default function PersonScreen() {
 
   useEffect(() => {
     if (demo) {
-      setHistory(day === 0 ? demoHistory(id) : []);
+      setHistory(demoHistory(id, day));
       return;
     }
     const from = days[day];
