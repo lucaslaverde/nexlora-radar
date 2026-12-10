@@ -1,12 +1,12 @@
 import { Stack } from 'expo-router';
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 export const TERMS_VERSION = 1;
 
 function H({ children }: { children: string }) {
-  return <Text style={{ fontSize: 17, fontWeight: '800', color: colors.text, marginTop: 18, marginBottom: 6 }}>{children}</Text>;
+  return <Text style={{ fontSize: 17, fontFamily: font.extrabold, color: colors.text, marginTop: 18, marginBottom: 6 }}>{children}</Text>;
 }
 function P({ children }: { children: React.ReactNode }) {
   return <Text style={{ fontSize: 15, color: colors.text, lineHeight: 22 }}>{children}</Text>;
@@ -18,7 +18,7 @@ export default function Terms() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ headerShown: true, title: 'Términos y condiciones', headerTintColor: colors.primary }} />
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
-        <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>Términos de Nexlora Radar</Text>
+        <Text style={{ fontSize: 22, fontFamily: font.extrabold, color: colors.text }}>Términos de Nexlora Radar</Text>
         <Text style={{ color: colors.muted, marginTop: 4 }}>Versión {TERMS_VERSION}. Léelos con calma: aquí se explica todo, sin letra pequeña.</Text>
 
         <H>Qué es esta app</H>
@@ -47,7 +47,7 @@ export default function Terms() {
             'Si no contestas, no se comparte nada; solo se avisa a quien lo pidió de que no respondiste.',
           ].map((t) => (
             <View key={t} style={{ flexDirection: 'row', gap: 8 }}>
-              <Text style={{ color: colors.primary, fontWeight: '900' }}>•</Text>
+              <Text style={{ color: colors.primary, fontFamily: font.extrabold }}>•</Text>
               <Text style={{ flex: 1, fontSize: 15, color: colors.text, lineHeight: 22 }}>{t}</Text>
             </View>
           ))}

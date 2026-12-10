@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Card, styles } from '@/components/ui';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import type { Message } from '@/lib/types';
 
 /** Chat del círculo, en tiempo real y con aviso push a los demás. */
@@ -77,7 +77,7 @@ export default function ChatScreen() {
         </View>
         {demo ? (
           <Card style={{ margin: 20, backgroundColor: colors.warningSoft }}>
-            <Text style={{ color: colors.text, fontWeight: '600' }}>Modo demo: el chat necesita una cuenta real.</Text>
+            <Text style={{ color: colors.text, fontFamily: font.semibold }}>Modo demo: el chat necesita una cuenta real.</Text>
           </Card>
         ) : (
           <FlatList
@@ -106,7 +106,7 @@ export default function ChatScreen() {
                       paddingVertical: 9,
                     }}
                   >
-                    {!mine ? <Text style={{ fontSize: 12, fontWeight: '800', color: p?.color ?? colors.muted }}>{p?.name ?? 'Alguien'}</Text> : null}
+                    {!mine ? <Text style={{ fontSize: 12, fontFamily: font.extrabold, color: p?.color ?? colors.muted }}>{p?.name ?? 'Alguien'}</Text> : null}
                     <Text style={{ color: mine ? '#fff' : colors.text, fontSize: 15 }}>{m.body}</Text>
                     <Text style={{ color: mine ? '#DCD6FF' : colors.muted, fontSize: 11, marginTop: 2, alignSelf: 'flex-end' }}>
                       {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

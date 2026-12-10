@@ -7,7 +7,7 @@ import { Button } from '@/components/ui';
 import { CRASH_WAIT_S, escalateCrash, getPending, listenCrashResponses, onCrashChange, resolveCrash, suspectCrash, type CrashPending } from '@/lib/crash';
 import { isDriving } from '@/lib/driving';
 import { callEmergency, emergencyNumber } from '@/lib/emergency';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 const IMPACT_G = 4; // golpe de más de 4 g mientras conduces
 
@@ -80,14 +80,14 @@ export function CrashGuard() {
         {pending && !result ? (
           <>
             <Text style={{ fontSize: 56, textAlign: 'center' }}>💥</Text>
-            <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 28, fontFamily: font.extrabold, textAlign: 'center' }}>
               {pending.test ? 'Simulacro: ¿estás bien?' : '¿Estás bien?'}
             </Text>
             <Text style={{ color: '#FFE3E3', fontSize: 16, textAlign: 'center', lineHeight: 23 }}>
               Parece que tuviste un accidente ({pending.reason}).{'\n'}
               {pending.test ? 'En un caso real avisaríamos' : 'Avisaremos'} a tu círculo con tu ubicación en
             </Text>
-            <Text style={{ color: '#fff', fontSize: 96, fontWeight: '900', textAlign: 'center' }}>{left}</Text>
+            <Text style={{ color: '#fff', fontSize: 96, fontFamily: font.extrabold, textAlign: 'center' }}>{left}</Text>
             <Button title="✅ Estoy bien" variant="secondary" onPress={() => resolveCrash()} />
             <Button
               title="🚨 Necesito ayuda ya"
@@ -104,7 +104,7 @@ export function CrashGuard() {
         {result ? (
           <>
             <Text style={{ fontSize: 56, textAlign: 'center' }}>{result === 'sent' ? '🚨' : '🧪'}</Text>
-            <Text style={{ color: '#fff', fontSize: 24, fontWeight: '900', textAlign: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 24, fontFamily: font.extrabold, textAlign: 'center' }}>
               {result === 'sent' ? 'Tu círculo ya está avisado' : 'Simulacro terminado'}
             </Text>
             <Text style={{ color: '#C9CEDD', fontSize: 16, textAlign: 'center', lineHeight: 23 }}>

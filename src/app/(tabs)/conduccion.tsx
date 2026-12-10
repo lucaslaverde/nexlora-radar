@@ -4,16 +4,17 @@ import { Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Card, SectionTitle, styles } from '@/components/ui';
 import { getSpeedLimitKmh, setSpeedLimitKmh } from '@/lib/driving';
+import { demoTrips } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import type { Trip } from '@/lib/types';
 import { durTxt, kmh, ScoreBadge } from '@/components/DrivingUi';
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexBasis: '30%', flexGrow: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 }}>
-      <Text style={{ fontSize: 18, fontWeight: '900', color: colors.text }}>{value}</Text>
+      <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{value}</Text>
       <Text style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{label}</Text>
     </View>
   );
@@ -28,7 +29,8 @@ export default function DrivingScreen() {
   const ids = useMemo(() => members.map((m) => m.user_id), [members]);
 
   const load = useCallback(async () => {
-    if (demo || !ids.length) return;
+    if (demo) { setTrips(demoTrips()); return; }
+    if (!ids.length) return;
     setLoading(true);
     const since = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
     const { data } = await supabase
@@ -80,7 +82,7 @@ export default function DrivingScreen() {
         </Text>
         {demo ? (
           <Card style={{ marginTop: 14, backgroundColor: colors.warningSoft }}>
-            <Text style={{ color: colors.text, fontWeight: '600' }}>Modo demo: los informes de conducción necesitan una cuenta real y la app instalada.</Text>
+            <Text style={{ color: colors.text, fontFamily: font.semibold }}>Datos de ejemplo. En tu cuenta, los trayectos se detectan solos cuando alguien conduce con la app instalada.</Text>
           </Card>
         ) : null}
 
@@ -94,7 +96,7 @@ export default function DrivingScreen() {
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                     <Avatar name={m.profile.name} color={m.profile.color} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 16, fontWeight: '800', color: colors.text }}>
+                      <Text style={{ fontSize: 16, fontFamily: font.extrabold, color: colors.text }}>
                         {m.profile.name}
                         {m.user_id === session?.user.id ? ' (tú)' : ''}
                       </Text>
@@ -130,7 +132,7 @@ export default function DrivingScreen() {
                 <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
                   <ScoreBadge score={t.score} size={40} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontWeight: '700', color: colors.text }} numberOfLines={1}>
+                    <Text style={{ fontFamily: font.bold, color: colors.text }} numberOfLines={1}>
                       {who ? '' : `${name(t.user_id)} · `}
                       {t.start_place ?? 'Salida'} → {t.end_place ?? 'Destino'}
                     </Text>
@@ -166,7 +168,7 @@ export default function DrivingScreen() {
                   borderColor: limit === v ? colors.primary : colors.border,
                 }}
               >
-                <Text style={{ color: limit === v ? '#fff' : colors.text, fontWeight: '700' }}>{v} km/h</Text>
+                <Text style={{ color: limit === v ? '#fff' : colors.text, fontFamily: font.bold }}>{v} km/h</Text>
               </Pressable>
             ))}
           </View>

@@ -2,7 +2,7 @@
 // Todo vive en memoria: no lee ni escribe en Supabase ni pide permisos de ubicación.
 import { Alert } from 'react-native';
 import { distanceMeters } from './geo';
-import type { Circle, Loc, Member, Place, Profile, RadarEvent } from './types';
+import type { Circle, Loc, Member, Place, Profile, RadarEvent, Trip } from './types';
 
 export const DEMO_USER_ID = 'demo-me';
 export const DEMO_CIRCLE_ID = 'demo-circle';
@@ -216,4 +216,50 @@ export function demoInitialEvents(): RadarEvent[] {
 /** Aviso estándar cuando algo no está disponible en la demo. */
 export function demoNotice(what = 'Esta acción') {
   Alert.alert('Modo demo', `${what} no está disponible en la demo. Crea una cuenta gratis para usar Nexlora Radar con tu familia.`);
+}
+
+// Trayectos de ejemplo para que la pestaña Conducción no salga vacía en la demo.
+export function demoTrips(): Trip[] {
+  const h = (n: number) => new Date(Date.now() - n * 3600 * 1000).toISOString();
+  const mk = (
+    id: string,
+    user: string,
+    startH: number,
+    durMin: number,
+    km: number,
+    top: number,
+    brakes: number,
+    accels: number,
+    speeding: number,
+    score: number,
+    from: string,
+    to: string,
+  ): Trip => ({
+    id,
+    user_id: user,
+    started_at: h(startH),
+    ended_at: h(startH - durMin / 60),
+    start_lat: CASA[0],
+    start_lng: CASA[1],
+    end_lat: TRABAJO[0],
+    end_lng: TRABAJO[1],
+    start_place: from,
+    end_place: to,
+    distance_m: Math.round(km * 1000),
+    duration_s: durMin * 60,
+    top_speed: top / 3.6,
+    avg_speed: (km * 1000) / (durMin * 60),
+    hard_brakes: brakes,
+    rapid_accels: accels,
+    speeding_s: speeding,
+    phone_use_s: 0,
+    score,
+    path: [CASA, [40.418, -3.682], [40.425, -3.688], TRABAJO],
+  });
+  return [
+    mk('t1', 'demo-marta', 3, 22, 8.4, 68, 1, 0, 0, 94, 'Casa', 'Trabajo de Marta'),
+    mk('t2', 'demo-marta', 9, 26, 9.1, 103, 3, 2, 140, 71, 'Trabajo de Marta', 'Casa'),
+    mk('t3', 'demo-marta', 27, 18, 6.2, 74, 0, 1, 0, 97, 'Casa', 'Colegio'),
+    mk('t4', 'demo-me', 30, 31, 12.8, 88, 2, 1, 35, 85, 'Casa', 'Centro'),
+  ];
 }

@@ -13,6 +13,7 @@ export type MapPerson = {
   /** Burbuja: radio en metros de la zona aproximada (sin punto exacto). */
   bubble?: number | null;
   driving?: boolean;
+  selected?: boolean;
 };
 export type MapPlace = { id: string; name: string; lat: number; lng: number; radius: number };
 /** Recorrido dibujado (historial o trayecto en coche). */
@@ -24,34 +25,50 @@ export const MAP_HTML = `<!doctype html><html><head>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-html,body,#map{height:100%;margin:0;background:#E8ECF2}
-.p{position:relative;width:46px;height:46px}
-.p .b{width:42px;height:42px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3);
-  display:flex;align-items:center;justify-content:center;color:#fff;font:700 15px -apple-system,Roboto,sans-serif}
-.p .t{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);width:0;height:0;
-  border-left:7px solid transparent;border-right:7px solid transparent;border-top:9px solid #fff}
-.p.stale .b{filter:grayscale(.7);opacity:.75}
-.p .dr{position:absolute;right:-6px;top:-6px;background:#fff;border-radius:50%;width:22px;height:22px;font-size:13px;line-height:22px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-.p.bub .b{opacity:.85}
-.p.sos .b{border-color:#E5383B;animation:pulse 1s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,56,59,.7)}100%{box-shadow:0 0 0 18px rgba(229,56,59,0)}}
-.pl{font:600 12px -apple-system,Roboto,sans-serif;color:#5443D6;background:#fff;border-radius:8px;padding:3px 7px;
-  box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap}
-.leaflet-control-attribution{font-size:9px}
+html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
+.p{position:relative;width:60px;height:74px;transition:transform .15s ease}
+.p .av{position:relative;width:46px;height:46px;margin:0 auto;border-radius:50%;border:3px solid #fff;
+  box-shadow:0 4px 12px rgba(20,10,60,.28),0 1px 3px rgba(0,0,0,.2);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;letter-spacing:-.3px}
+.p .t{position:absolute;left:50%;top:46px;transform:translateX(-50%);width:0;height:0;
+  border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid #fff;filter:drop-shadow(0 2px 1px rgba(20,10,60,.2))}
+.p .nm{position:absolute;left:50%;top:56px;transform:translateX(-50%);background:#fff;color:#15162B;
+  font-weight:700;font-size:11px;padding:2px 8px;border-radius:999px;white-space:nowrap;
+  box-shadow:0 2px 6px rgba(20,10,60,.18);max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.p.me .av{border-color:#6C4CF1}
+.p.me .nm{background:#6C4CF1;color:#fff}
+.p.sel{transform:scale(1.12)}
+.p.sel .av{box-shadow:0 0 0 4px rgba(108,76,241,.25),0 6px 16px rgba(20,10,60,.3)}
+.p.stale .av{filter:grayscale(.65);opacity:.8}
+.p .dr{position:absolute;right:-4px;top:-4px;background:#fff;border-radius:50%;width:22px;height:22px;
+  font-size:12px;line-height:22px;text-align:center;box-shadow:0 2px 5px rgba(20,10,60,.3)}
+.p.bub .av{opacity:.9}
+.p.sos .av{border-color:#F0384B}
+.p.sos .pulse{position:absolute;left:50%;top:23px;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;
+  background:rgba(240,56,75,.5);animation:pulse 1.4s infinite;z-index:-1}
+@keyframes pulse{0%{transform:translate(-50%,-50%) scale(1);opacity:.6}100%{transform:translate(-50%,-50%) scale(2.6);opacity:0}}
+.pl{display:flex;align-items:center;gap:4px;font-weight:700;font-size:11.5px;color:#4A3BA8;background:#fff;
+  border-radius:999px;padding:4px 9px 4px 6px;box-shadow:0 2px 8px rgba(20,10,60,.16);white-space:nowrap}
+.pl .pin{width:16px;height:16px;border-radius:50%;background:#ECE8FE;display:flex;align-items:center;justify-content:center;font-size:9px}
+.leaflet-control-attribution{font-size:8px;opacity:.6}
+.leaflet-tile-pane{filter:saturate(.92)}
 </style></head><body><div id="map"></div><script>
-var map=L.map('map',{zoomControl:false,attributionControl:true}).setView([40.4168,-3.7038],5);
-// CARTO pasó a pedir clave (pinta "API KEY REQUIRED"); OpenStreetMap funciona sin clave.
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
-  maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+var map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([40.4168,-3.7038],5);
+// Esri Light Gray Canvas: mapa limpio y muy neutro, sin claves, para que resalten los avatares.
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{
+  maxZoom:16,attribution:'© Esri'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
 var people={},acc={},places={},fitted=false,route=null,routeKey='';
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage({radar:s},'*')}
 window.addEventListener('message',function(e){var m=e.data;if(!m||!m.radarCmd)return;if(m.radarCmd==='update')window.update(m.arg);else if(m.radarCmd==='fit')window.fitAll();else if(m.radarCmd==='focus')window.focusOn(m.arg[0],m.arg[1],m.arg[2]);});
 function icon(p){
-  var cls='p'+(p.stale?' stale':'')+(p.sos?' sos':'')+(p.bubble?' bub':'');
+  var cls='p'+(p.me?' me':'')+(p.stale?' stale':'')+(p.sos?' sos':'')+(p.bubble?' bub':'')+(p.selected?' sel':'');
   var badge=p.driving?'<div class="dr">🚗</div>':(p.bubble?'<div class="dr">🫧</div>':'');
-  return L.divIcon({className:'',iconSize:[46,52],iconAnchor:[23,52],
-    html:'<div class="'+cls+'"><div class="b" style="background:'+esc(p.color)+'">'+esc(p.initials)+'</div><div class="t"></div>'+badge+'</div>'});
+  var pulse=p.sos?'<div class="pulse"></div>':'';
+  var first=esc(p.name.split(' ')[0]);
+  return L.divIcon({className:'',iconSize:[60,74],iconAnchor:[30,54],
+    html:'<div class="'+cls+'">'+pulse+'<div class="av" style="background:'+esc(p.color)+'">'+esc(p.initials)+'</div><div class="t"></div>'+badge+'<div class="nm">'+first+'</div></div>'});
 }
 window.update=function(d){
   var seen={};
@@ -71,10 +88,10 @@ window.update=function(d){
   d.places.forEach(function(p){
     seenP[p.id]=1;
     if(places[p.id]){places[p.id].c.remove();places[p.id].l.remove();}
-    var c=L.circle([p.lat,p.lng],{radius:p.radius,color:'#6C5CE7',weight:2,fillColor:'#6C5CE7',fillOpacity:.1}).addTo(map)
+    var c=L.circle([p.lat,p.lng],{radius:p.radius,color:'#6C4CF1',weight:1.5,fillColor:'#6C4CF1',fillOpacity:.08}).addTo(map)
       .on('click',function(){send({type:'place',id:p.id})});
     var l=L.marker([p.lat,p.lng],{interactive:false,icon:L.divIcon({className:'',iconSize:null,
-      html:'<div class="pl">🏠 '+esc(p.name)+'</div>'})}).addTo(map);
+      html:'<div class="pl"><span class="pin">🏠</span>'+esc(p.name)+'</div>'})}).addTo(map);
     places[p.id]={c:c,l:l};
   });
   Object.keys(places).forEach(function(id){if(!seenP[id]){places[id].c.remove();places[id].l.remove();delete places[id]}});
@@ -85,7 +102,7 @@ window.update=function(d){
       var pts=d.route.points;
       var line=L.polyline(pts,{color:d.route.color,weight:5,opacity:.85}).addTo(map);
       var a=L.circleMarker(pts[0],{radius:7,color:'#fff',weight:3,fillColor:'#12B886',fillOpacity:1}).addTo(map);
-      var b=L.circleMarker(pts[pts.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#E5383B',fillOpacity:1}).addTo(map);
+      var b=L.circleMarker(pts[pts.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#F0384B',fillOpacity:1}).addTo(map);
       route=[line,a,b];
       if(pts.length>1)map.fitBounds(line.getBounds(),{padding:[40,40],maxZoom:16});else map.setView(pts[0],15);
       fitted=true;

@@ -6,7 +6,7 @@ import { SafeAreaInsetsContext, SafeAreaView, useSafeAreaInsets } from 'react-na
 import { useApp } from '@/lib/store';
 import { useTourDone } from '@/lib/tour';
 import { isConfigured } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const icon =
@@ -39,9 +39,16 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: '#9AA0AE',
-        tabBarStyle: { borderTopColor: colors.border, ...(Platform.OS === 'web' ? { height: 72, paddingBottom: 12, paddingTop: 6 } : null) },
-        tabBarLabelStyle: { fontWeight: '600' },
+        tabBarInactiveTintColor: colors.faint,
+        tabBarStyle: {
+          borderTopColor: colors.hairline,
+          backgroundColor: '#fff',
+          height: 64 + (Platform.OS === 'web' ? 8 : insets.bottom),
+          paddingBottom: Platform.OS === 'web' ? 12 : insets.bottom ? insets.bottom - 4 : 8,
+          paddingTop: 8,
+        },
+        tabBarLabelStyle: { fontFamily: font.bold, fontSize: 11, marginTop: 2 },
+        tabBarItemStyle: { paddingTop: 2 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Mapa', tabBarIcon: icon('map') }} />
@@ -62,19 +69,22 @@ export default function TabsLayout() {
 function DemoBanner() {
   const { exitDemo } = useApp();
   return (
-    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.warning }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 }}>
-        <Text style={{ flex: 1, color: '#fff', fontWeight: '800', fontSize: 13 }} numberOfLines={2}>
-          🧪 Modo demo · datos ficticios
+    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.primaryDeep }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 9 }}>
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontSize: 12 }}>✦</Text>
+        </View>
+        <Text style={{ flex: 1, color: '#fff', fontFamily: font.bold, fontSize: 13 }} numberOfLines={1}>
+          Demo · datos de ejemplo
         </Text>
         <Pressable
           onPress={() => {
             exitDemo();
             router.replace('/login');
           }}
-          style={{ backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 }}
+          style={{ backgroundColor: '#fff', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 }}
         >
-          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 13 }}>Salir y crear cuenta</Text>
+          <Text style={{ color: colors.primaryDeep, fontFamily: font.extrabold, fontSize: 13 }}>Crear mi cuenta</Text>
         </Pressable>
       </View>
     </SafeAreaView>

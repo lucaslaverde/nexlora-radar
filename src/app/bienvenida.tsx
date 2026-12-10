@@ -9,7 +9,7 @@ import { registerForPush } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
 import { TERMS_VERSION } from './terminos';
 import { useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { markTourDone } from '@/lib/tour';
 import { backgroundAvailable, enableBackground, getPermissionStatus, requestForeground, startTracking } from '@/lib/tracking';
 
@@ -59,7 +59,7 @@ export default function Welcome() {
         </View>
         {!last ? (
           <Pressable onPress={() => setStep(SLIDES.length)} hitSlop={12} accessibilityRole="button">
-            <Text style={{ color: colors.muted, fontWeight: '700', fontSize: 15 }}>Saltar</Text>
+            <Text style={{ color: colors.muted, fontFamily: font.bold, fontSize: 15 }}>Saltar</Text>
           </Pressable>
         ) : null}
       </View>
@@ -75,7 +75,7 @@ export default function Welcome() {
           <>
             <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 18 }}>
               Al continuar aceptas los{' '}
-              <Text style={{ color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/terminos')}>
+              <Text style={{ color: colors.primary, fontFamily: font.bold }} onPress={() => router.push('/terminos')}>
                 Términos y condiciones
               </Text>
               , que explican la ubicación y el check-in de cámara.
@@ -160,7 +160,7 @@ function Permissions({ userId }: { userId?: string }) {
                 <Ionicons name={r.icon} size={24} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>{r.title}</Text>
+                <Text style={{ fontFamily: font.extrabold, fontSize: 16, color: colors.text }}>{r.title}</Text>
                 <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>{r.why}</Text>
               </View>
               {ok[r.id] ? (

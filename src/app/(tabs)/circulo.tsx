@@ -9,7 +9,7 @@ import { Avatar, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { invalidatePlacesCache } from '@/lib/tracking';
 
 export default function CircleScreen() {
@@ -99,13 +99,13 @@ export default function CircleScreen() {
               })}
             >
               <Ionicons name={ic} size={24} color={colors.primary} />
-              <Text style={{ fontWeight: '700', color: colors.text }}>{label}</Text>
+              <Text style={{ fontFamily: font.bold, color: colors.text }}>{label}</Text>
             </Pressable>
           ))}
         </View>
 
         <Card style={{ marginTop: 18, alignItems: 'center', gap: 10, backgroundColor: colors.primary }}>
-          <Text style={{ color: '#E4E0FF', fontWeight: '600' }}>Código de invitación</Text>
+          <Text style={{ color: '#E4E0FF', fontFamily: font.semibold }}>Código de invitación</Text>
           <Pressable
             onPress={async () => {
               await Clipboard.setStringAsync(circle.invite_code);
@@ -113,7 +113,7 @@ export default function CircleScreen() {
               Alert.alert('Copiado', 'Código copiado al portapapeles.');
             }}
           >
-            <Text style={{ color: '#fff', fontSize: 40, fontWeight: '900', letterSpacing: 8 }}>{circle.invite_code}</Text>
+            <Text style={{ color: '#fff', fontSize: 40, fontFamily: font.extrabold, letterSpacing: 8 }}>{circle.invite_code}</Text>
           </Pressable>
           <Text style={{ color: '#E4E0FF', fontSize: 13, textAlign: 'center' }}>
             Compártelo solo con personas de confianza. Al unirse, verán tu ubicación.
@@ -142,7 +142,7 @@ export default function CircleScreen() {
             >
               <Avatar name={m.profile.name} color={m.profile.color} />
               <Pressable style={{ flex: 1 }} onPress={() => router.push({ pathname: '/person/[id]', params: { id: m.user_id } })}>
-                <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>
+                <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>
                   {m.profile.name}
                   {m.user_id === userId ? ' (tú)' : ''}
                 </Text>

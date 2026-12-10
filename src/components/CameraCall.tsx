@@ -5,7 +5,7 @@ import React, { useCallback, useEffect } from 'react';
 import { Modal, Pressable, Text, View } from 'react-native';
 import { useApp } from '@/lib/store';
 import { CAMERA_MAX_SECONDS, useCameraController } from '@/lib/camera';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { initials } from '@/lib/geo';
 import { VideoView } from './VideoView';
 
@@ -15,7 +15,7 @@ function RoundBtn({ icon, label, color, bg, onPress }: { icon: React.ComponentPr
       <View style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={30} color={color} />
       </View>
-      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{label}</Text>
+      <Text style={{ color: '#fff', fontFamily: font.bold, fontSize: 13 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -59,7 +59,7 @@ export function CameraCall() {
             {isTarget ? (
               <View style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#12B886' }} />
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Compartiendo tu cámara con {state.peerName}</Text>
+                <Text style={{ color: '#fff', fontFamily: font.bold }}>Compartiendo tu cámara con {state.peerName}</Text>
               </View>
             ) : null}
           </>
@@ -70,9 +70,9 @@ export function CameraCall() {
           {state.phase !== 'active' ? (
             <>
               <View style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#fff', fontSize: 44, fontWeight: '800' }}>{initials(state.peerName || '?')}</Text>
+                <Text style={{ color: '#fff', fontSize: 44, fontFamily: font.extrabold }}>{initials(state.peerName || '?')}</Text>
               </View>
-              <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', textAlign: 'center' }}>
+              <Text style={{ color: '#fff', fontSize: 24, fontFamily: font.extrabold, textAlign: 'center' }}>
                 {state.phase === 'incoming'
                   ? `${state.peerName} quiere ver que estás bien`
                   : state.phase === 'outgoing'
@@ -88,7 +88,7 @@ export function CameraCall() {
             </>
           ) : (
             <View style={{ position: 'absolute', top: 96, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999 }}>
-              <Text style={{ color: '#fff', fontWeight: '800' }}>
+              <Text style={{ color: '#fff', fontFamily: font.extrabold }}>
                 {state.peerName} · quedan {mins}:{secs}
               </Text>
             </View>

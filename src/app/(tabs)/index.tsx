@@ -13,7 +13,7 @@ import { callEmergency, emergencyNumber, emergencyText, sendEmergency, smsContac
 import { activeSos, isStale, statusLine } from '@/lib/status';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font, radius, shadow } from '@/lib/theme';
 import {
   currentPosition,
   enableBackground,
@@ -69,9 +69,10 @@ export default function MapScreen() {
             sos: !!activeSos(m.user_id, events, now),
             bubble: l.bubble_radius_m ?? null,
             driving: l.activity === 'driving',
+            selected: selected === m.user_id,
           };
         }),
-    [members, locations, userId, events, now],
+    [members, locations, userId, events, now, selected],
   );
 
   const mapPlaces = useMemo(
@@ -169,27 +170,28 @@ export default function MapScreen() {
       />
 
       {/* Cabecera */}
-      <View style={{ position: 'absolute', top: insets.top + 10, left: 14, right: 14, gap: 8 }} pointerEvents="box-none">
+      <View style={{ position: 'absolute', top: insets.top + 10, left: 14, right: 14, gap: 10 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }} pointerEvents="box-none">
           <Pressable
             onPress={() => setPickCircle(true)}
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              backgroundColor: '#fff',
-              paddingHorizontal: 16,
-              paddingVertical: 12,
-              borderRadius: 18,
-              shadowColor: '#000',
-              shadowOpacity: 0.12,
-              shadowRadius: 10,
-              elevation: 4,
-            }}
+            style={[
+              {
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                backgroundColor: '#fff',
+                paddingHorizontal: 14,
+                paddingVertical: 11,
+                borderRadius: radius.pill,
+              },
+              shadow(2),
+            ]}
           >
-            <Ionicons name="people" size={18} color={colors.primary} />
-            <Text style={{ flex: 1, fontWeight: '800', fontSize: 16, color: colors.text }} numberOfLines={1}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="people" size={17} color={colors.primary} />
+            </View>
+            <Text style={{ flex: 1, fontFamily: font.extrabold, fontSize: 16, color: colors.text, letterSpacing: -0.3 }} numberOfLines={1}>
               {circle?.name ?? 'Círculo'}
             </Text>
             <Ionicons name="chevron-down" size={18} color={colors.muted} />
@@ -197,12 +199,12 @@ export default function MapScreen() {
           <Pressable
             onPress={() => router.navigate('/actividad')}
             accessibilityLabel={newActivity ? `Actividad: ${newActivity} avisos nuevos` : 'Actividad'}
-            style={{ backgroundColor: '#fff', width: 48, height: 48, borderRadius: 18, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 10, elevation: 4 }}
+            style={[{ backgroundColor: '#fff', width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' }, shadow(2)]}
           >
-            <Ionicons name="notifications" size={20} color={colors.primary} />
+            <Ionicons name="notifications" size={21} color={colors.primary} />
             {newActivity ? (
-              <View style={{ position: 'absolute', top: 8, right: 8, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#fff' }}>
-                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '900' }}>{newActivity > 9 ? '9+' : newActivity}</Text>
+              <View style={{ position: 'absolute', top: 7, right: 7, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 2, borderColor: '#fff' }}>
+                <Text style={{ color: '#fff', fontSize: 10, fontFamily: font.extrabold }}>{newActivity > 9 ? '9+' : newActivity}</Text>
               </View>
             ) : null}
           </Pressable>
@@ -210,18 +212,21 @@ export default function MapScreen() {
             onPress={() => setSosOpen(true)}
             accessibilityRole="button"
             accessibilityLabel="SOS: pedir ayuda a tu círculo"
-            style={{
-              backgroundColor: colors.danger,
-              paddingHorizontal: 18,
-              paddingVertical: 12,
-              borderRadius: 18,
-              shadowColor: colors.danger,
-              shadowOpacity: 0.4,
-              shadowRadius: 10,
-              elevation: 6,
-            }}
+            style={({ pressed }) => [
+              {
+                backgroundColor: colors.danger,
+                width: 50,
+                height: 50,
+                borderRadius: 25,
+                alignItems: 'center',
+                justifyContent: 'center',
+                transform: [{ scale: pressed ? 0.94 : 1 }],
+              },
+              shadow(2),
+              { shadowColor: colors.danger, shadowOpacity: 0.5 },
+            ]}
           >
-            <Text style={{ color: '#fff', fontWeight: '900', fontSize: 16, letterSpacing: 1 }}>SOS</Text>
+            <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 14, letterSpacing: 0.5 }}>SOS</Text>
           </Pressable>
         </View>
         {banner ? (
@@ -236,8 +241,8 @@ export default function MapScreen() {
               borderRadius: 14,
             }}
           >
-            <Text style={{ flex: 1, color: colors.text, fontWeight: '600', fontSize: 13 }}>{banner.text}</Text>
-            <Text style={{ color: colors.primary, fontWeight: '800' }}>{banner.action}</Text>
+            <Text style={{ flex: 1, color: colors.text, fontFamily: font.semibold, fontSize: 13 }}>{banner.text}</Text>
+            <Text style={{ color: colors.primary, fontFamily: font.extrabold }}>{banner.action}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -271,7 +276,7 @@ export default function MapScreen() {
         }
       >
         <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }} scrollEnabled={sheet > 0}>
-          <Text style={{ fontSize: 13, fontWeight: '800', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 6, marginBottom: 2 }}>
+          <Text style={{ fontSize: 13, fontFamily: font.extrabold, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.6, marginTop: 6, marginBottom: 2 }}>
             {members.length} {members.length === 1 ? 'persona' : 'personas'} en {circle?.name ?? 'el círculo'}
           </Text>
           {members.map((m) => {
@@ -297,7 +302,7 @@ export default function MapScreen() {
                 >
                   <Avatar name={m.profile.name} color={m.profile.color} ring={sos ? colors.danger : undefined} />
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 16, fontWeight: '800', color: sos ? colors.danger : colors.text }} numberOfLines={1}>
+                    <Text style={{ fontSize: 16, fontFamily: font.extrabold, color: sos ? colors.danger : colors.text }} numberOfLines={1}>
                       {m.profile.name}
                       {isMe ? ' (tú)' : ''}
                       {sos ? '  🚨 SOS' : ''}
@@ -332,7 +337,7 @@ export default function MapScreen() {
             >
               <Ionicons name="person-add" size={24} color="#fff" />
               <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 16 }}>Invita a tu familia</Text>
+                <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 16 }}>Invita a tu familia</Text>
                 <Text style={{ color: '#E4E0FF', marginTop: 2 }}>Comparte el código {circle?.invite_code}</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#fff" />
@@ -374,7 +379,7 @@ function QuickAction({ icon, label, tint, onPress }: { icon: IconName; label: st
       <View style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: tint + '1F', alignItems: 'center', justifyContent: 'center' }}>
         <Ionicons name={icon} size={24} color={tint} />
       </View>
-      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+      <Text style={{ fontSize: 12, fontFamily: font.bold, color: colors.text }} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -398,7 +403,7 @@ function PersonAction({ icon, label, onPress }: { icon: IconName; label: string;
       })}
     >
       <Ionicons name={icon} size={20} color={colors.primary} />
-      <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>{label}</Text>
+      <Text style={{ fontSize: 12, fontFamily: font.bold, color: colors.text }}>{label}</Text>
     </Pressable>
   );
 }
@@ -444,7 +449,7 @@ function CirclePicker({
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(15,20,40,0.4)', justifyContent: 'flex-end' }}>
         <Pressable style={{ backgroundColor: '#fff', borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 20, paddingBottom: 40, gap: 6 }}>
-          <Text style={{ fontSize: 18, fontWeight: '800', marginBottom: 8, color: colors.text }}>Tus círculos</Text>
+          <Text style={{ fontSize: 18, fontFamily: font.extrabold, marginBottom: 8, color: colors.text }}>Tus círculos</Text>
           {circles.map((c) => (
             <Pressable
               key={c.id}
@@ -457,7 +462,7 @@ function CirclePicker({
                 alignItems: 'center',
               }}
             >
-              <Text style={{ flex: 1, fontWeight: '700', fontSize: 16, color: colors.text }}>{c.name}</Text>
+              <Text style={{ flex: 1, fontFamily: font.bold, fontSize: 16, color: colors.text }}>{c.name}</Text>
               {c.id === current ? <Ionicons name="checkmark" size={20} color={colors.primary} /> : null}
             </Pressable>
           ))}
@@ -532,19 +537,19 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       <View style={{ flex: 1, backgroundColor: state === 'sent' ? '#1B1F2E' : colors.danger, padding: 28, justifyContent: 'center', gap: 22 }}>
         {state === 'counting' && (
           <>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', textAlign: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 22, fontFamily: font.bold, textAlign: 'center' }}>
               {demo ? 'Modo demo: simulando un SOS en' : 'Enviando SOS a todos tus círculos en'}
             </Text>
-            <Text style={{ color: '#fff', fontSize: 120, fontWeight: '900', textAlign: 'center' }}>{count}</Text>
+            <Text style={{ color: '#fff', fontSize: 120, fontFamily: font.extrabold, textAlign: 'center' }}>{count}</Text>
             <Button title="Enviar ya" variant="secondary" onPress={() => setCount(0)} />
             <Button title="Cancelar" variant="ghost" color="#fff" style={{ borderWidth: 2, borderColor: '#fff' }} onPress={onClose} />
           </>
         )}
-        {state === 'sending' && <Text style={{ color: '#fff', fontSize: 24, fontWeight: '800', textAlign: 'center' }}>Enviando…</Text>}
+        {state === 'sending' && <Text style={{ color: '#fff', fontSize: 24, fontFamily: font.extrabold, textAlign: 'center' }}>Enviando…</Text>}
         {state === 'sent' && (
           <>
             <Text style={{ fontSize: 64, textAlign: 'center' }}>🚨</Text>
-            <Text style={{ color: '#fff', fontSize: 26, fontWeight: '900', textAlign: 'center' }}>
+            <Text style={{ color: '#fff', fontSize: 26, fontFamily: font.extrabold, textAlign: 'center' }}>
               {demo ? 'SOS simulado' : 'SOS enviado'}
             </Text>
             <Text style={{ color: '#C9CEDD', fontSize: 16, textAlign: 'center', lineHeight: 23 }}>
@@ -569,7 +574,7 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
         )}
         {state === 'error' && (
           <>
-            <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800', textAlign: 'center' }}>No se pudo enviar el SOS</Text>
+            <Text style={{ color: '#fff', fontSize: 22, fontFamily: font.extrabold, textAlign: 'center' }}>No se pudo enviar el SOS</Text>
             <Text style={{ color: '#fff', textAlign: 'center' }}>{err}</Text>
             <Button title={`📞 Llamar al ${num}`} variant="secondary" onPress={callEmergency} />
             <Button title="Reintentar" variant="secondary" onPress={send} />

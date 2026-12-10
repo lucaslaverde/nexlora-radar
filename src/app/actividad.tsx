@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, styles } from '@/components/ui';
 import { timeAgo } from '@/lib/geo';
 import { describeEvent, isCritical, useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 export default function Activity() {
   const { events, profiles, session, reloadCircle, markActivitySeen } = useApp();
@@ -73,7 +73,7 @@ export default function Activity() {
                 <Text style={{ position: 'absolute', right: -6, bottom: -6, fontSize: 18 }}>{d.icon}</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ fontWeight: '700', fontSize: 15, color: sos ? colors.danger : colors.text }}>{d.title}</Text>
+                <Text style={{ fontFamily: font.bold, fontSize: 15, color: sos ? colors.danger : colors.text }}>{d.title}</Text>
                 {e.message ? <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>{e.message}</Text> : null}
                 <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>
                   {timeAgo(e.created_at)} ·{' '}

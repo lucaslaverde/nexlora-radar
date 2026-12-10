@@ -10,7 +10,7 @@ import { activeSos, placeAt, statusLine } from '@/lib/status';
 import { demoHistory } from '@/lib/demo';
 import { describeEvent, useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 type Point = { lat: number; lng: number; recorded_at: string };
 
@@ -105,7 +105,7 @@ export default function PersonScreen() {
 
       {sos ? (
         <Card style={{ marginTop: 18, backgroundColor: colors.danger }}>
-          <Text style={{ color: '#fff', fontWeight: '900', fontSize: 18 }}>🚨 SOS activo</Text>
+          <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 18 }}>🚨 SOS activo</Text>
           <Text style={{ color: '#FFE3E3', marginTop: 4 }}>Enviado {timeAgo(sos.created_at)}. Contacta con {p.name} cuanto antes.</Text>
           <Button title={`📞 Llamar al ${emergencyNumber()}`} variant="secondary" style={{ marginTop: 12 }} onPress={callEmergency} />
         </Card>
@@ -135,7 +135,7 @@ export default function PersonScreen() {
               borderColor: day === i ? colors.primary : colors.border,
             }}
           >
-            <Text style={{ color: day === i ? '#fff' : colors.text, fontWeight: '700' }}>
+            <Text style={{ color: day === i ? '#fff' : colors.text, fontFamily: font.bold }}>
               {i === 0 ? 'Hoy' : i === 1 ? 'Ayer' : d.toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
             </Text>
           </Pressable>
@@ -145,12 +145,12 @@ export default function PersonScreen() {
         <RadarMap people={[]} places={places.map((pl) => ({ id: pl.id, name: pl.name, lat: pl.lat, lng: pl.lng, radius: pl.radius_m }))} route={route} />
         {!history.length ? (
           <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
-            <Text style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12, color: colors.muted, fontWeight: '600' }}>Sin recorrido ese día</Text>
+            <Text style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12, color: colors.muted, fontFamily: font.semibold }}>Sin recorrido ese día</Text>
           </View>
         ) : null}
       </View>
       <Card style={{ gap: 10 }}>
-        <Text style={{ color: colors.text, fontWeight: '700', fontSize: 16 }}>
+        <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: 16 }}>
           {history.length ? `${formatDistance(summary.km * 1000)} recorridos` : 'Sin recorrido registrado'}
         </Text>
         {summary.stops.map((s, i) => (

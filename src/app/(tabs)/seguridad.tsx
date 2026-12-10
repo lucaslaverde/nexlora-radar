@@ -18,7 +18,7 @@ import {
 import { distanceMeters, formatDistance } from '@/lib/geo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { currentPosition, reportLocation } from '@/lib/tracking';
 import type { ArrivalCheck } from '@/lib/types';
 
@@ -38,7 +38,7 @@ function Chip({ label, active, onPress }: { label: string; active?: boolean; onP
         borderColor: active ? colors.primary : colors.border,
       }}
     >
-      <Text style={{ color: active ? '#fff' : colors.text, fontWeight: '700' }}>{label}</Text>
+      <Text style={{ color: active ? '#fff' : colors.text, fontFamily: font.bold }}>{label}</Text>
     </Pressable>
   );
 }
@@ -51,10 +51,10 @@ export default function SafetyScreen() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.h1}>Seguridad</Text>
-        <Text style={[styles.p, { marginTop: 6 }]}>Todo lo de los planes de pago de Life360, gratis para tu familia.</Text>
+        <Text style={[styles.p, { marginTop: 6 }]}>Todas las funciones de seguridad premium, gratis para tu familia.</Text>
         {demo ? (
           <Card style={{ marginTop: 14, backgroundColor: colors.warningSoft }}>
-            <Text style={{ color: colors.text, fontWeight: '600' }}>
+            <Text style={{ color: colors.text, fontFamily: font.semibold }}>
               Modo demo: puedes probar el simulacro de accidente. El resto necesita una cuenta real.
             </Text>
           </Card>
@@ -147,7 +147,7 @@ function BubbleSection({ userId }: { userId: string }) {
         </Text>
         {bubble ? (
           <>
-            <Text style={{ fontWeight: '800', color: colors.text, fontSize: 16 }}>
+            <Text style={{ fontFamily: font.extrabold, color: colors.text, fontSize: 16 }}>
               🫧 Activa: zona de {km(bubble.radius)} hasta las{' '}
               {new Date(bubble.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </Text>
@@ -364,7 +364,7 @@ function NoShowSection({ userId }: { userId: string }) {
                 </Text>
                 {c.status === 'pending' && c.created_by === userId ? (
                   <Pressable onPress={() => cancel(c.id)} hitSlop={8}>
-                    <Text style={{ color: colors.danger, fontWeight: '700' }}>Cancelar</Text>
+                    <Text style={{ color: colors.danger, fontFamily: font.bold }}>Cancelar</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -408,11 +408,11 @@ function ContactsSection() {
         </Text>
         {list.map((c, i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Text style={{ flex: 1, color: colors.text, fontWeight: '600' }}>
-              {c.name} <Text style={{ color: colors.muted, fontWeight: '400' }}>{c.phone}</Text>
+            <Text style={{ flex: 1, color: colors.text, fontFamily: font.semibold }}>
+              {c.name} <Text style={{ color: colors.muted, fontFamily: font.regular }}>{c.phone}</Text>
             </Text>
             <Pressable onPress={() => remove(i)} hitSlop={8}>
-              <Text style={{ color: colors.danger, fontWeight: '700' }}>Quitar</Text>
+              <Text style={{ color: colors.danger, fontFamily: font.bold }}>Quitar</Text>
             </Pressable>
           </View>
         ))}

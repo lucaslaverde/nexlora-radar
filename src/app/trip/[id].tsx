@@ -5,7 +5,7 @@ import { RadarMap } from '@/components/RadarMap';
 import { Avatar, Card, styles } from '@/components/ui';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import type { Trip } from '@/lib/types';
 import { durTxt, kmh, ScoreBadge } from '@/components/DrivingUi';
 
@@ -51,7 +51,7 @@ export default function TripScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {p ? <Avatar name={p.name} color={p.color} /> : null}
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{p?.name ?? 'Trayecto'}</Text>
+            <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{p?.name ?? 'Trayecto'}</Text>
             <Text style={{ color: colors.muted }}>
               {new Date(trip.started_at).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} –{' '}
               {new Date(trip.ended_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -63,7 +63,7 @@ export default function TripScreen() {
           {rows.map(([k, v], i) => (
             <View key={k} style={{ flexDirection: 'row', paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}>
               <Text style={{ flex: 1, color: colors.muted }}>{k}</Text>
-              <Text style={{ fontWeight: '800', color: colors.text }}>{v}</Text>
+              <Text style={{ fontFamily: font.extrabold, color: colors.text }}>{v}</Text>
             </View>
           ))}
         </Card>

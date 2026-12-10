@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 export default function Login() {
   const { session, startDemo } = useApp();
@@ -93,19 +93,19 @@ export default function Login() {
               autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
               onSubmitEditing={submit}
             />
-            {error ? <Text style={{ color: colors.danger, fontWeight: '600' }}>{error}</Text> : null}
-            {info ? <Text style={{ color: colors.success, fontWeight: '600' }}>{info}</Text> : null}
+            {error ? <Text style={{ color: colors.danger, fontFamily: font.semibold }}>{error}</Text> : null}
+            {info ? <Text style={{ color: colors.success, fontFamily: font.semibold }}>{info}</Text> : null}
             <Button title={mode === 'in' ? 'Entrar' : 'Crear cuenta'} onPress={submit} loading={loading} />
           </Card>
 
           <Pressable onPress={() => { setMode(mode === 'in' ? 'up' : 'in'); setError(null); }} style={{ alignItems: 'center', padding: 8 }}>
-            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 15 }}>
+            <Text style={{ color: colors.primary, fontFamily: font.bold, fontSize: 15 }}>
               {mode === 'in' ? '¿No tienes cuenta? Crea una' : '¿Ya tienes cuenta? Inicia sesión'}
             </Text>
           </Pressable>
 
           <Card style={{ gap: 10, backgroundColor: colors.primarySoft }}>
-            <Text style={{ fontWeight: '800', fontSize: 16, color: colors.text }}>¿Solo quieres echar un vistazo?</Text>
+            <Text style={{ fontFamily: font.extrabold, fontSize: 16, color: colors.text }}>¿Solo quieres echar un vistazo?</Text>
             <Text style={styles.p}>
               Prueba la app con una familia de ejemplo moviéndose por el mapa. Sin cuenta y sin compartir tu ubicación.
             </Text>

@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Field, styles } from '@/components/ui';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { invalidatePlacesCache } from '@/lib/tracking';
 import type { Circle } from '@/lib/types';
 
@@ -71,19 +71,19 @@ export default function Onboarding() {
           </Text>
 
           <Card style={{ gap: 12 }}>
-            <Text style={{ fontWeight: '800', fontSize: 17, color: colors.text }}>Crear un círculo nuevo</Text>
+            <Text style={{ fontFamily: font.extrabold, fontSize: 17, color: colors.text }}>Crear un círculo nuevo</Text>
             <Field label="Nombre" value={name} onChangeText={setName} placeholder="Familia" />
             <Button title="Crear círculo" onPress={create} loading={busy === 'create'} disabled={!!busy} />
           </Card>
 
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-            <Text style={{ color: colors.muted, fontWeight: '600' }}>o</Text>
+            <Text style={{ color: colors.muted, fontFamily: font.semibold }}>o</Text>
             <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
           </View>
 
           <Card style={{ gap: 12 }}>
-            <Text style={{ fontWeight: '800', fontSize: 17, color: colors.text }}>Unirme con un código</Text>
+            <Text style={{ fontFamily: font.extrabold, fontSize: 17, color: colors.text }}>Unirme con un código</Text>
             <Field
               label="Código de invitación"
               value={code}
@@ -91,12 +91,12 @@ export default function Onboarding() {
               placeholder="ABC123"
               autoCapitalize="characters"
               maxLength={6}
-              style={{ fontSize: 24, letterSpacing: 6, fontWeight: '800', textAlign: 'center' }}
+              style={{ fontSize: 24, letterSpacing: 6, fontFamily: font.extrabold, textAlign: 'center' }}
             />
             <Button title="Unirme" variant="secondary" onPress={join} loading={busy === 'join'} disabled={!!busy} />
           </Card>
 
-          {error ? <Text style={{ color: colors.danger, fontWeight: '600' }}>{error}</Text> : null}
+          {error ? <Text style={{ color: colors.danger, fontFamily: font.semibold }}>{error}</Text> : null}
 
           {first ? (
             <Button title="Cerrar sesión" variant="ghost" onPress={signOut} />

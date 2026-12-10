@@ -1,7 +1,7 @@
 // Piezas visuales compartidas de los informes de conducción.
 import React from 'react';
 import { Text, View } from 'react-native';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 export const scoreColor = (s: number) => (s >= 85 ? colors.success : s >= 70 ? colors.warning : colors.danger);
 export const kmh = (ms: number) => Math.round(ms * 3.6);
@@ -21,7 +21,7 @@ export function ScoreBadge({ score, size = 44 }: { score: number; size?: number 
         backgroundColor: '#fff',
       }}
     >
-      <Text style={{ fontWeight: '900', color: scoreColor(score), fontSize: size * 0.34 }}>{score}</Text>
+      <Text style={{ fontFamily: font.extrabold, color: scoreColor(score), fontSize: size * 0.34 }}>{score}</Text>
     </View>
   );
 }

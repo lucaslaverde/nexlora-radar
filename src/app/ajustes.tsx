@@ -9,7 +9,7 @@ import { registerForPush, type PushStatus } from '@/lib/notifications';
 import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { AVATAR_COLORS, colors } from '@/lib/theme';
+import { AVATAR_COLORS, colors, font } from '@/lib/theme';
 import { backgroundAvailable, enableBackground, getPermissionStatus, isExpoGo, isWeb, setSharing, type PermissionStatus } from '@/lib/tracking';
 
 export default function Settings() {
@@ -101,7 +101,7 @@ export default function Settings() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <Avatar name={me.name} color={me.color} size={56} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 18, fontWeight: '800', color: colors.text }}>{me.name}</Text>
+              <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{me.name}</Text>
               <Text style={{ color: colors.muted }}>{session?.user.email}</Text>
             </View>
           </View>
@@ -130,7 +130,7 @@ export default function Settings() {
         <SectionTitle>Privacidad y ubicación</SectionTitle>
         {demo ? (
           <Card style={{ gap: 8 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>🧪 Estás en modo demo</Text>
+            <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>🧪 Estás en modo demo</Text>
             <Text style={styles.p}>
               Las personas, lugares y avisos son ficticios. La demo no usa tu ubicación, no envía notificaciones y no guarda nada.
             </Text>
@@ -139,7 +139,7 @@ export default function Settings() {
         <Card style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Compartir mi ubicación</Text>
+              <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>Compartir mi ubicación</Text>
               <Text style={{ color: colors.muted, fontSize: 13 }}>
                 {me.sharing ? 'Tu círculo te ve en el mapa' : 'En pausa: nadie te ve'}
               </Text>
@@ -235,8 +235,8 @@ function StatusRow({
       disabled={ok || !onFix}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}
     >
-      <Text style={{ flex: 1, fontSize: 15, fontWeight: '600', color: colors.text }}>{label}</Text>
-      <Text style={{ color: ok ? colors.success : colors.warning, fontWeight: '700', fontSize: 13 }}>
+      <Text style={{ flex: 1, fontSize: 15, fontFamily: font.semibold, color: colors.text }}>{label}</Text>
+      <Text style={{ color: ok ? colors.success : colors.warning, fontFamily: font.bold, fontSize: 13 }}>
         {ok ? '● ' : '○ '}
         {ok ? okText : badText}
       </Text>
@@ -258,7 +258,7 @@ function CameraConsent() {
       <Card style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>Permitir que me pidan check-in</Text>
+            <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>Permitir que me pidan check-in</Text>
             <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 18 }}>
               Tu círculo podrá pedirte una videollamada en directo (máx. 2 al día, 10 min). Cada vez tú decides si aceptas; la cámara nunca se enciende sola.
             </Text>
@@ -266,7 +266,7 @@ function CameraConsent() {
           <Switch value={!!me?.camera_consent} onValueChange={toggle} trackColor={{ true: colors.primary }} />
         </View>
         {!cameraReady() ? (
-          <Text style={{ color: colors.warning, fontSize: 13, fontWeight: '600' }}>Solo funciona en la app instalada, no en el navegador.</Text>
+          <Text style={{ color: colors.warning, fontSize: 13, fontFamily: font.semibold }}>Solo funciona en la app instalada, no en el navegador.</Text>
         ) : null}
         <Button title="Ver términos y condiciones" variant="ghost" onPress={() => router.push('/terminos')} />
       </Card>

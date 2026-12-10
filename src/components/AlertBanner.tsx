@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { describeEvent, isCritical, useApp } from '@/lib/store';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 
 /** Aviso que aparece arriba cuando alguien del círculo llega, sale o pide ayuda. */
 export function AlertBanner() {
@@ -43,7 +43,7 @@ export function AlertBanner() {
       >
         <Text style={{ fontSize: 26 }}>{d.icon}</Text>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '800', fontSize: 15, color: sos ? '#fff' : colors.text }}>{d.title}</Text>
+          <Text style={{ fontFamily: font.extrabold, fontSize: 15, color: sos ? '#fff' : colors.text }}>{d.title}</Text>
           <Text style={{ fontSize: 13, color: sos ? '#FFE3E3' : colors.muted, marginTop: 2 }}>
             {alert.event.message ?? (sos ? 'Toca para ver dónde está' : 'Toca para verlo en el mapa')}
           </Text>

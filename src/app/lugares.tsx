@@ -8,7 +8,7 @@ import { distanceMeters } from '@/lib/geo';
 import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
-import { colors } from '@/lib/theme';
+import { colors, font } from '@/lib/theme';
 import { currentPosition, invalidatePlacesCache } from '@/lib/tracking';
 
 const RADII = [100, 200, 500, 1000];
@@ -48,7 +48,7 @@ export default function Places() {
         {places.length === 0 ? (
           <Card style={{ marginTop: 18, alignItems: 'center', gap: 8, paddingVertical: 30 }}>
             <Text style={{ fontSize: 40 }}>🏠</Text>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>Aún no hay lugares</Text>
+            <Text style={{ fontFamily: font.bold, fontSize: 16, color: colors.text }}>Aún no hay lugares</Text>
             <Text style={[styles.p, { textAlign: 'center' }]}>Empieza por "Casa": estando allí, pulsa Añadir lugar.</Text>
           </Card>
         ) : (
@@ -65,7 +65,7 @@ export default function Places() {
                       <Ionicons name="location" size={22} color={colors.primary} />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 17, fontWeight: '700', color: colors.text }}>{p.name}</Text>
+                      <Text style={{ fontSize: 17, fontFamily: font.bold, color: colors.text }}>{p.name}</Text>
                       <Text style={{ color: colors.muted, fontSize: 13 }}>Radio de {p.radius_m} m</Text>
                     </View>
                     <Pressable onPress={() => remove(p.id, p.name)} hitSlop={10}>
@@ -77,7 +77,7 @@ export default function Places() {
                       {inside.map((m) => (
                         <Avatar key={m.user_id} name={m.profile.name} color={m.profile.color} size={28} />
                       ))}
-                      <Text style={{ color: colors.success, fontWeight: '600', marginLeft: 4 }}>
+                      <Text style={{ color: colors.success, fontFamily: font.semibold, marginLeft: 4 }}>
                         {inside.length === 1 ? 'está aquí' : 'están aquí'}
                       </Text>
                     </View>
@@ -154,7 +154,7 @@ function AddPlace({ open, onClose }: { open: boolean; onClose: () => void }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {SUGGESTIONS.map((s) => (
               <Pressable key={s} onPress={() => setName(s.split(' ').slice(1).join(' '))} style={chip(false)}>
-                <Text style={{ color: colors.text, fontWeight: '600' }}>{s}</Text>
+                <Text style={{ color: colors.text, fontFamily: font.semibold }}>{s}</Text>
               </Pressable>
             ))}
           </View>
@@ -162,10 +162,10 @@ function AddPlace({ open, onClose }: { open: boolean; onClose: () => void }) {
           <Text style={styles.label}>¿Dónde está?</Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <Pressable onPress={() => setMode('here')} style={[chip(mode === 'here'), { flex: 1, alignItems: 'center' }]}>
-              <Text style={{ color: mode === 'here' ? '#fff' : colors.text, fontWeight: '700' }}>📍 Donde estoy ahora</Text>
+              <Text style={{ color: mode === 'here' ? '#fff' : colors.text, fontFamily: font.bold }}>📍 Donde estoy ahora</Text>
             </Pressable>
             <Pressable onPress={() => setMode('address')} style={[chip(mode === 'address'), { flex: 1, alignItems: 'center' }]}>
-              <Text style={{ color: mode === 'address' ? '#fff' : colors.text, fontWeight: '700' }}>🔎 Una dirección</Text>
+              <Text style={{ color: mode === 'address' ? '#fff' : colors.text, fontFamily: font.bold }}>🔎 Una dirección</Text>
             </Pressable>
           </View>
           {mode === 'address' ? (
@@ -176,12 +176,12 @@ function AddPlace({ open, onClose }: { open: boolean; onClose: () => void }) {
           <View style={{ flexDirection: 'row', gap: 8 }}>
             {RADII.map((r) => (
               <Pressable key={r} onPress={() => setRadius(r)} style={[chip(radius === r), { flex: 1, alignItems: 'center' }]}>
-                <Text style={{ color: radius === r ? '#fff' : colors.text, fontWeight: '700' }}>{r >= 1000 ? `${r / 1000} km` : `${r} m`}</Text>
+                <Text style={{ color: radius === r ? '#fff' : colors.text, fontFamily: font.bold }}>{r >= 1000 ? `${r / 1000} km` : `${r} m`}</Text>
               </Pressable>
             ))}
           </View>
 
-          {error ? <Text style={{ color: colors.danger, fontWeight: '600' }}>{error}</Text> : null}
+          {error ? <Text style={{ color: colors.danger, fontFamily: font.semibold }}>{error}</Text> : null}
           <Button title="Guardar lugar" onPress={save} loading={busy} />
           <Button
             title="Cancelar"
