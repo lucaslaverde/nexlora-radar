@@ -1,4 +1,5 @@
 // Subir una foto al chat: elegir del carrete, comprimir y subir a Supabase Storage.
+import * as Crypto from 'expo-crypto';
 import * as ImagePicker from 'expo-image-picker';
 import { supabase } from './supabase';
 
@@ -23,12 +24,6 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
-function uuid() {
-  return 'xxxxxxxxxxxx4xxxyxxxxxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
-  });
-}
 
 export type PickResult = { ok: true; url: string } | { ok: false; reason: 'cancelled' | 'denied' | 'error'; message?: string };
 
@@ -47,7 +42,7 @@ export async function pickAndUploadPhoto(userId: string): Promise<PickResult> {
     const b64 = asset.base64 ?? '';
     if (!b64) return { ok: false, reason: 'error', message: 'No se pudo leer la imagen.' };
     const bytes = base64ToBytes(b64);
-    const path = `${userId}/${uuid()}.jpg`;
+    const path = `${userId}/${Crypto.randomUUID()}.jpg`;
     const { error } = await supabase.storage.from('chat').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
     if (error) return { ok: false, reason: 'error', message: error.message };
     const { data } = supabase.storage.from('chat').getPublicUrl(path);

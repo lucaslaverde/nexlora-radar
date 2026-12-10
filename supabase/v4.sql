@@ -47,6 +47,14 @@ begin
 exception when others then null;
 end $$;
 
+-- push_user y push_circle son helpers INTERNOS: los llaman las funciones y los
+-- triggers (que corren como definer), pero NINGÚN cliente debe poder invocarlos
+-- directamente (si no, se podrían mandar notificaciones falsas a cualquiera).
+revoke execute on function public.push_user(uuid, text, text, text, text) from public, anon, authenticated;
+do $$ begin
+  revoke execute on function public.push_circle(uuid, uuid, text, text, text, text) from public, anon, authenticated;
+exception when undefined_function then null; end $$;
+
 -- ---------- "¿Estás bien?" (nudge directo a una persona) -------------
 -- Avisa SOLO a esa persona y deja constancia en el círculo. Ella responde
 -- con "Estoy bien" (checkin), que ya existe.
