@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { cameraReady } from '@/lib/camera';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
@@ -10,7 +10,7 @@ import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { AVATAR_COLORS, colors, font } from '@/lib/theme';
-import { backgroundAvailable, enableBackground, getPermissionStatus, isExpoGo, isWeb, setSharing, type PermissionStatus } from '@/lib/tracking';
+import { backgroundAvailable, enableBackground, getBatterySaver, getPermissionStatus, isExpoGo, isWeb, setBatterySaver, setSharing, type PermissionStatus } from '@/lib/tracking';
 
 export default function Settings() {
   const { me, session, reloadMe, signOut, demo, exitDemo } = useApp();
@@ -146,6 +146,7 @@ export default function Settings() {
             </View>
             <Switch value={me.sharing} onValueChange={toggleSharing} trackColor={{ true: colors.primary }} />
           </View>
+          <BatterySaverRow />
           <StatusRow
             label="Ubicación"
             ok={!!perm?.foreground}
@@ -241,6 +242,33 @@ function StatusRow({
         {ok ? okText : badText}
       </Text>
     </Pressable>
+  );
+}
+
+function BatterySaverRow() {
+  const { demo } = useApp();
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    getBatterySaver().then(setOn);
+  }, []);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.border }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 16, fontFamily: font.bold, color: colors.text }}>Ahorro de batería</Text>
+        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18 }}>
+          Usa el GPS con menos frecuencia cuando estás quieto. Gastas menos batería; tu ubicación se actualiza algo más despacio.
+        </Text>
+      </View>
+      <Switch
+        value={on}
+        onValueChange={(v) => {
+          if (demo) return;
+          setOn(v);
+          setBatterySaver(v);
+        }}
+        trackColor={{ true: colors.primary }}
+      />
+    </View>
   );
 }
 

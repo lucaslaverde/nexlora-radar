@@ -1,24 +1,30 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { Avatar, Card, styles } from '@/components/ui';
+import { pickAndUploadPhoto } from '@/lib/chatPhotos';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors, font } from '@/lib/theme';
+import { colors, font, radius, shadow } from '@/lib/theme';
 import type { Message } from '@/lib/types';
 
-/** Chat del círculo, en tiempo real y con aviso push a los demás. */
+const REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
+
+/** Chat del círculo: fotos, reacciones, en tiempo real y con aviso push. */
 export default function ChatScreen() {
   const { circle, session, profiles, demo, markChatSeen } = useApp();
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [reactFor, setReactFor] = useState<Message | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const userId = session?.user.id;
   const list = useRef<FlatList<Message>>(null);
 
-  // Mientras el chat está abierto, todo cuenta como leído.
   useFocusEffect(
     useCallback(() => {
       markChatSeen();
@@ -46,6 +52,10 @@ export default function ChatScreen() {
         const m = p.new as Message;
         setMessages((cur) => (cur.some((x) => x.id === m.id) ? cur : [m, ...cur]));
       })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `circle_id=eq.${circle.id}` }, (p) => {
+        const m = p.new as Message;
+        setMessages((cur) => cur.map((x) => (x.id === m.id ? m : x)));
+      })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages' }, (p) => {
         const old = p.old as { id?: number };
         setMessages((cur) => cur.filter((x) => x.id !== old.id));
@@ -56,16 +66,47 @@ export default function ChatScreen() {
     };
   }, [circle, demo, load]);
 
-  async function send() {
+  async function send(image_url?: string) {
     const body = text.trim();
-    if (!body || !circle || !userId || sending) return;
+    if ((!body && !image_url) || !circle || !userId || sending) return;
     setSending(true);
-    const { data, error } = await supabase.from('messages').insert({ circle_id: circle.id, user_id: userId, body }).select().single();
+    const { data, error } = await supabase
+      .from('messages')
+      .insert({ circle_id: circle.id, user_id: userId, body: body || null, image_url: image_url ?? null })
+      .select()
+      .single();
     setSending(false);
     if (!error && data) {
-      setText('');
+      if (!image_url) setText('');
       setMessages((cur) => (cur.some((x) => x.id === (data as Message).id) ? cur : [data as Message, ...cur]));
     }
+  }
+
+  async function addPhoto() {
+    if (!userId || uploading) return;
+    setUploading(true);
+    const r = await pickAndUploadPhoto(userId);
+    setUploading(false);
+    if (r.ok) send(r.url);
+    else if (r.reason === 'denied') Alert.alert('Fotos', 'Permite el acceso a tus fotos para compartir imágenes.');
+    else if (r.reason === 'error') Alert.alert('Fotos', r.message ?? 'No se pudo subir la foto.');
+  }
+
+  async function react(m: Message, emoji: string) {
+    setReactFor(null);
+    Haptics.selectionAsync().catch(() => {});
+    const mine = m.reactions?.[userId ?? ''] === emoji;
+    // Actualización optimista
+    setMessages((cur) =>
+      cur.map((x) => {
+        if (x.id !== m.id) return x;
+        const next = { ...(x.reactions ?? {}) };
+        if (mine) delete next[userId ?? ''];
+        else next[userId ?? ''] = emoji;
+        return { ...x, reactions: next };
+      }),
+    );
+    await supabase.rpc('set_reaction', { msg: m.id, emoji: mine ? '' : emoji });
   }
 
   return (
@@ -85,52 +126,101 @@ export default function ChatScreen() {
             inverted
             data={messages}
             keyExtractor={(m) => String(m.id)}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 8 }}
+            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 10 }}
+            keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <Text style={[styles.p, { textAlign: 'center', padding: 30, transform: [{ scaleY: -1 }] }]}>Escribe el primer mensaje al círculo 👋</Text>
+              <View style={{ alignItems: 'center', padding: 40, gap: 8, transform: [{ scaleY: -1 }] }}>
+                <Text style={{ fontSize: 40 }}>💬</Text>
+                <Text style={[styles.p, { textAlign: 'center' }]}>Escribe el primer mensaje a tu círculo.{'\n'}Puedes mandar fotos y reaccionar.</Text>
+              </View>
             }
             renderItem={({ item: m }) => {
               const mine = m.user_id === userId;
               const p = profiles[m.user_id];
+              const reacts = Object.values(m.reactions ?? {});
               return (
-                <View style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end' }}>
-                  {!mine ? <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={30} /> : null}
-                  <View
-                    style={{
-                      maxWidth: '78%',
-                      backgroundColor: mine ? colors.primary : '#fff',
-                      borderRadius: 18,
-                      borderBottomRightRadius: mine ? 4 : 18,
-                      borderBottomLeftRadius: mine ? 18 : 4,
-                      paddingHorizontal: 14,
-                      paddingVertical: 9,
-                    }}
-                  >
-                    {!mine ? <Text style={{ fontSize: 12, fontFamily: font.extrabold, color: p?.color ?? colors.muted }}>{p?.name ?? 'Alguien'}</Text> : null}
-                    <Text style={{ color: mine ? '#fff' : colors.text, fontSize: 15 }}>{m.body}</Text>
-                    <Text style={{ color: mine ? '#DCD6FF' : colors.muted, fontSize: 11, marginTop: 2, alignSelf: 'flex-end' }}>
-                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </Text>
+                <View style={{ alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                  <View style={{ flexDirection: 'row', justifyContent: mine ? 'flex-end' : 'flex-start', gap: 8, alignItems: 'flex-end', maxWidth: '84%' }}>
+                    {!mine ? <Avatar name={p?.name ?? '?'} color={p?.color ?? colors.muted} size={30} /> : null}
+                    <Pressable
+                      onLongPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+                        setReactFor(m);
+                      }}
+                      delayLongPress={250}
+                      style={{
+                        backgroundColor: m.image_url ? 'transparent' : mine ? colors.primary : '#fff',
+                        borderRadius: 20,
+                        borderBottomRightRadius: mine ? 6 : 20,
+                        borderBottomLeftRadius: mine ? 20 : 6,
+                        paddingHorizontal: m.image_url ? 0 : 14,
+                        paddingVertical: m.image_url ? 0 : 10,
+                        overflow: 'hidden',
+                        ...(m.image_url ? null : shadow(1)),
+                      }}
+                    >
+                      {!mine && !m.image_url ? (
+                        <Text style={{ fontSize: 12, fontFamily: font.extrabold, color: p?.color ?? colors.muted, marginBottom: 1 }}>{p?.name ?? 'Alguien'}</Text>
+                      ) : null}
+                      {m.image_url ? (
+                        <Pressable onPress={() => setPreview(m.image_url)}>
+                          <Image source={{ uri: m.image_url }} style={{ width: 220, height: 220, borderRadius: 18, backgroundColor: colors.border }} resizeMode="cover" />
+                        </Pressable>
+                      ) : null}
+                      {m.body ? (
+                        <Text style={{ color: mine ? '#fff' : colors.text, fontSize: 15, fontFamily: font.regular, marginTop: m.image_url ? 6 : 0 }}>{m.body}</Text>
+                      ) : null}
+                      {!m.image_url ? (
+                        <Text style={{ color: mine ? '#DCD6FF' : colors.faint, fontSize: 10.5, marginTop: 3, alignSelf: 'flex-end', fontFamily: font.medium }}>
+                          {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </Text>
+                      ) : null}
+                    </Pressable>
                   </View>
+                  {reacts.length ? (
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        gap: 2,
+                        backgroundColor: '#fff',
+                        borderRadius: 999,
+                        paddingHorizontal: 7,
+                        paddingVertical: 3,
+                        marginTop: -6,
+                        marginHorizontal: mine ? 2 : 38,
+                        ...shadow(1),
+                      }}
+                    >
+                      <Text style={{ fontSize: 13 }}>{reacts.join('')}</Text>
+                      {reacts.length > 1 ? <Text style={{ fontSize: 11, color: colors.muted, fontFamily: font.bold, marginLeft: 2 }}>{reacts.length}</Text> : null}
+                    </View>
+                  ) : null}
                 </View>
               );
             }}
           />
         )}
         {!demo ? (
-          <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: '#fff' }}>
+          <View style={{ flexDirection: 'row', gap: 8, padding: 12, borderTopWidth: 1, borderTopColor: colors.hairline, backgroundColor: '#fff', alignItems: 'flex-end' }}>
+            <Pressable
+              onPress={addPhoto}
+              disabled={uploading}
+              accessibilityLabel="Enviar foto"
+              style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}
+            >
+              {uploading ? <ActivityIndicator color={colors.primary} size="small" /> : <Ionicons name="image" size={20} color={colors.primary} />}
+            </Pressable>
             <TextInput
               value={text}
               onChangeText={setText}
               placeholder="Escribe un mensaje…"
-              placeholderTextColor="#9AA0AE"
+              placeholderTextColor={colors.faint}
               multiline
               maxLength={2000}
-              style={{ flex: 1, backgroundColor: colors.bg, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, fontSize: 15, maxHeight: 120, color: colors.text }}
-              onSubmitEditing={send}
+              style={{ flex: 1, backgroundColor: colors.bg, borderRadius: radius.lg, paddingHorizontal: 16, paddingVertical: 11, fontSize: 15, fontFamily: font.regular, maxHeight: 120, color: colors.text }}
             />
             <Pressable
-              onPress={send}
+              onPress={() => send()}
               disabled={!text.trim() || sending}
               accessibilityLabel="Enviar"
               style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: text.trim() ? colors.primary : colors.border, alignItems: 'center', justifyContent: 'center' }}
@@ -140,6 +230,27 @@ export default function ChatScreen() {
           </View>
         ) : null}
       </KeyboardAvoidingView>
+
+      {/* Barra de reacciones */}
+      <Modal visible={!!reactFor} transparent animationType="fade" onRequestClose={() => setReactFor(null)}>
+        <Pressable onPress={() => setReactFor(null)} style={{ flex: 1, backgroundColor: 'rgba(15,20,40,0.35)', alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderRadius: 999, padding: 8, gap: 4, ...shadow(3) }}>
+            {REACTIONS.map((e) => (
+              <Pressable key={e} onPress={() => reactFor && react(reactFor, e)} style={({ pressed }) => ({ padding: 8, transform: [{ scale: pressed ? 1.3 : 1 }] })}>
+                <Text style={{ fontSize: 30 }}>{e}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* Foto a pantalla completa */}
+      <Modal visible={!!preview} transparent animationType="fade" onRequestClose={() => setPreview(null)}>
+        <Pressable onPress={() => setPreview(null)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' }}>
+          {preview ? <Image source={{ uri: preview }} style={{ width: '94%', height: '80%' }} resizeMode="contain" /> : null}
+          <Text style={{ color: '#fff', fontFamily: font.semibold, marginTop: 16, opacity: 0.7 }}>Toca para cerrar</Text>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }

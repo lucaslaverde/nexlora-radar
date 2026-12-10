@@ -49,7 +49,18 @@ Una videollamada en directo para ver que un familiar está bien, pensada para se
 - Solo funciona en la **app instalada** (usa WebRTC nativo). En el navegador no está disponible.
 - Tecnología: WebRTC (react-native-webrtc) + señalización por el tiempo real de Supabase. STUN de Google y un TURN público de reserva; si en alguna red el vídeo no conecta, habría que poner un TURN propio.
 
-**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql` y `supabase/v3.sql`.
+## v4: lo que a Life360 le piden y no tiene
+
+Lo que los usuarios llevan años pidiéndole a Life360 (y que su propio CEO admitió que falta), ya aquí:
+
+- **Chat con fotos y reacciones.** Su chat es "muy básico, sin fotos"; aquí mandas imágenes y reaccionas (❤️👍😂😮😢🙏), en tiempo real.
+- **"¿Estás bien?"** — toca para pedirle a una persona que confirme que está bien; le llega un aviso directo y responde con «Estoy bien».
+- **Recordatorios de lugar** — "cuando salga del trabajo, recuérdame comprar pan" (la "lista por ubicación" que piden). Solo en tu móvil.
+- **Resumen semanal** de conducción (km, trayectos, mejor conductor).
+- **Modo ahorro de batería** (su queja nº1): el GPS se consulta menos cuando estás quieto.
+- Y ya les ganamos de base en: **varios círculos**, **amigos** (no solo familia) y **versión web**.
+
+**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v3.sql` y `supabase/v4.sql`.
 
 ## Demo web
 

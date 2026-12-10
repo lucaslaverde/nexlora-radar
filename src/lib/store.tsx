@@ -88,6 +88,8 @@ export function describeEvent(e: RadarEvent, who: string): { icon: string; title
       return { icon: '🫧', title: `${who} activó una burbuja` };
     case 'trip':
       return { icon: '🚙', title: `${who} terminó un trayecto` };
+    case 'nudge':
+      return { icon: '👋', title: e.message ?? `${who} preguntó si alguien está bien` };
   }
   return { icon: '🔔', title: `Aviso de ${who}` };
 }

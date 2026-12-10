@@ -65,7 +65,8 @@ export type EventType =
   | 'speeding'
   | 'eta'
   | 'bubble'
-  | 'trip';
+  | 'trip'
+  | 'nudge';
 
 export type RadarEvent = {
   id: number;
@@ -107,7 +108,9 @@ export type Message = {
   id: number;
   circle_id: string;
   user_id: string;
-  body: string;
+  body: string | null;
+  image_url: string | null;
+  reactions: Record<string, string>;
   created_at: string;
 };
 

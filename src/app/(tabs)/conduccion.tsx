@@ -7,7 +7,7 @@ import { getSpeedLimitKmh, setSpeedLimitKmh } from '@/lib/driving';
 import { demoTrips } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { colors, font } from '@/lib/theme';
+import { colors, font, shadow } from '@/lib/theme';
 import type { Trip } from '@/lib/types';
 import { durTxt, kmh, ScoreBadge } from '@/components/DrivingUi';
 
@@ -73,6 +73,15 @@ export default function DrivingScreen() {
   const list = who ? trips.filter((t) => t.user_id === who) : trips;
   const name = (id: string) => members.find((m) => m.user_id === id)?.profile.name ?? '?';
 
+  // Recap de la semana para todo el círculo.
+  const recap = useMemo(() => {
+    const vals = Object.entries(summary);
+    const km = vals.reduce((a, [, s]) => a + s.km, 0);
+    const tripsN = vals.reduce((a, [, s]) => a + s.trips, 0);
+    const best = vals.sort((a, b) => b[1].score - a[1].score)[0];
+    return { km, tripsN, bestId: best?.[0] ?? null, bestScore: best?.[1].score ?? 0, drivers: vals.length };
+  }, [summary]);
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.primary} />}>
@@ -86,7 +95,37 @@ export default function DrivingScreen() {
           </Card>
         ) : null}
 
-        <SectionTitle>Resumen de los últimos 7 días</SectionTitle>
+        {recap.tripsN > 0 ? (
+          <View
+            style={{
+              marginTop: 18,
+              borderRadius: 22,
+              padding: 18,
+              backgroundColor: colors.primary,
+              ...shadow(2),
+            }}
+          >
+            <Text style={{ color: '#CDBFFF', fontFamily: font.extrabold, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase' }}>Resumen de la semana</Text>
+            <View style={{ flexDirection: 'row', marginTop: 12, gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 26 }}>{recap.km.toFixed(0)}</Text>
+                <Text style={{ color: '#CDBFFF', fontFamily: font.semibold, fontSize: 12 }}>km recorridos</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 26 }}>{recap.tripsN}</Text>
+                <Text style={{ color: '#CDBFFF', fontFamily: font.semibold, fontSize: 12 }}>trayectos</Text>
+              </View>
+              <View style={{ flex: 1.2 }}>
+                <Text style={{ color: '#fff', fontFamily: font.extrabold, fontSize: 26 }}>{recap.bestScore}</Text>
+                <Text style={{ color: '#CDBFFF', fontFamily: font.semibold, fontSize: 12 }} numberOfLines={1}>
+                  mejor: {recap.bestId ? name(recap.bestId) : '—'}
+                </Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        <SectionTitle>Por persona (7 días)</SectionTitle>
         <View style={{ gap: 10 }}>
           {members.map((m) => {
             const s = summary[m.user_id];

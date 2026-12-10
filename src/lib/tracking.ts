@@ -9,6 +9,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 import { getBubble, snapToBubble } from './bubble';
 import { checkCrashTimeout } from './crash';
+import { fireReminders } from './reminders';
 import { processDriving } from './driving';
 import { distanceMeters } from './geo';
 import { isConfigured, supabase } from './supabase';
@@ -29,6 +30,7 @@ const K = {
   placesCache: 'radar.placesCache',
   insideState: 'radar.insideState',
   lowBatteryAlerted: 'radar.lowBatteryAlerted',
+  batterySaver: 'radar.batterySaver',
 };
 
 const ENTER_MARGIN = 0; // dentro si distancia <= radio
@@ -191,6 +193,7 @@ async function checkGeofences(userId: string, lat: number, lng: number, acc: num
         lat,
         lng,
       });
+      fireReminders(p.id, inside).catch(() => {});
     }
   }
   await AsyncStorage.setItem(K.insideState, JSON.stringify(next));
@@ -249,6 +252,21 @@ export async function enableBackground(): Promise<boolean> {
 }
 
 let drivingMode = false;
+let saverMode = false;
+
+export async function getBatterySaver(): Promise<boolean> {
+  return (await AsyncStorage.getItem(K.batterySaver)) === '1';
+}
+/** Modo ahorro: menos lecturas de GPS cuando no estás conduciendo. */
+export async function setBatterySaver(on: boolean) {
+  saverMode = on;
+  await AsyncStorage.setItem(K.batterySaver, on ? '1' : '0');
+  if (backgroundAvailable) {
+    try {
+      if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) await startBackground(true);
+    } catch {}
+  }
+}
 
 function backgroundOptions(driving: boolean): Location.LocationTaskOptions {
   const common = {
@@ -272,15 +290,25 @@ function backgroundOptions(driving: boolean): Location.LocationTaskOptions {
         deferredUpdatesInterval: 0,
         activityType: Location.ActivityType.AutomotiveNavigation,
       }
-    : {
-        ...common,
-        accuracy: Location.Accuracy.Balanced,
-        distanceInterval: 40,
-        timeInterval: 30_000,
-        deferredUpdatesInterval: 30_000,
-        deferredUpdatesDistance: 40,
-        activityType: Location.ActivityType.Other,
-      };
+    : saverMode
+      ? {
+          ...common,
+          accuracy: Location.Accuracy.Low,
+          distanceInterval: 120,
+          timeInterval: 150_000,
+          deferredUpdatesInterval: 150_000,
+          deferredUpdatesDistance: 120,
+          activityType: Location.ActivityType.Other,
+        }
+      : {
+          ...common,
+          accuracy: Location.Accuracy.Balanced,
+          distanceInterval: 40,
+          timeInterval: 30_000,
+          deferredUpdatesInterval: 30_000,
+          deferredUpdatesDistance: 40,
+          activityType: Location.ActivityType.Other,
+        };
 }
 
 async function startBackground(force = false) {
@@ -317,10 +345,13 @@ async function stopBackground() {
 export async function startTracking(): Promise<PermissionStatus> {
   const status = await getPermissionStatus();
   if (!(await sharingLocal())) return status;
+  saverMode = await getBatterySaver();
   if (status.foreground && !foregroundSub) {
     try {
       foregroundSub = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, distanceInterval: 15, timeInterval: 15_000 },
+        saverMode
+          ? { accuracy: Location.Accuracy.Balanced, distanceInterval: 60, timeInterval: 60_000 }
+          : { accuracy: Location.Accuracy.High, distanceInterval: 15, timeInterval: 15_000 },
         (loc) => {
           reportLocation(loc).catch(() => {});
         },

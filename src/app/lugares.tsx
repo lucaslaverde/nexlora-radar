@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Avatar, Button, Card, Field, styles } from '@/components/ui';
+import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters } from '@/lib/geo';
 import { demoNotice } from '@/lib/demo';
+import { addReminder, getReminders, removeReminder, type Reminder } from '@/lib/reminders';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors, font } from '@/lib/theme';
@@ -87,6 +88,8 @@ export default function Places() {
             })}
           </View>
         )}
+
+        {!demo && places.length > 0 ? <Reminders places={places} /> : null}
       </ScrollView>
       <AddPlace open={adding} onClose={() => setAdding(false)} />
     </SafeAreaView>
@@ -206,4 +209,65 @@ function chip(active: boolean) {
     borderWidth: 1,
     borderColor: active ? colors.primary : colors.border,
   } as const;
+}
+
+// ---------------------------------------------------------------------------
+// Recordatorios de lugar ("cuando llegue/salga de X, recuérdame…").
+// ---------------------------------------------------------------------------
+function Reminders({ places }: { places: import('@/lib/types').Place[] }) {
+  const [list, setList] = useState<Reminder[]>([]);
+  const [placeId, setPlaceId] = useState<string | null>(places[0]?.id ?? null);
+  const [trigger, setTrigger] = useState<'arrive' | 'leave'>('arrive');
+  const [text, setText] = useState('');
+
+  useEffect(() => {
+    getReminders().then(setList);
+  }, []);
+
+  async function add() {
+    const p = places.find((x) => x.id === placeId);
+    if (!p || text.trim().length < 2) return Alert.alert('Falta algo', 'Elige un lugar y escribe el recordatorio.');
+    setList(await addReminder({ placeId: p.id, placeName: p.name, trigger, text: text.trim(), once: false }));
+    setText('');
+  }
+
+  return (
+    <View style={{ marginTop: 10 }}>
+      <SectionTitle>Recordatorios de lugar</SectionTitle>
+      <Card style={{ gap: 12 }}>
+        <Text style={styles.p}>
+          Que el móvil te avise cuando llegues o salgas de un sitio. Por ejemplo: «cuando salga del trabajo, comprar pan». Solo en este
+          teléfono.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {places.map((p) => (
+            <Pressable key={p.id} onPress={() => setPlaceId(p.id)} style={chip(placeId === p.id)}>
+              <Text style={{ color: placeId === p.id ? '#fff' : colors.text, fontFamily: font.bold, fontSize: 13 }}>{p.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable onPress={() => setTrigger('arrive')} style={[chip(trigger === 'arrive'), { flex: 1, alignItems: 'center' }]}>
+            <Text style={{ color: trigger === 'arrive' ? '#fff' : colors.text, fontFamily: font.bold }}>Al llegar</Text>
+          </Pressable>
+          <Pressable onPress={() => setTrigger('leave')} style={[chip(trigger === 'leave'), { flex: 1, alignItems: 'center' }]}>
+            <Text style={{ color: trigger === 'leave' ? '#fff' : colors.text, fontFamily: font.bold }}>Al salir</Text>
+          </Pressable>
+        </View>
+        <Field value={text} onChangeText={setText} placeholder="Ej. Comprar pan" />
+        <Button title="➕ Crear recordatorio" small onPress={add} />
+        {list.map((r) => (
+          <View key={r.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 4 }}>
+            <Ionicons name={r.trigger === 'arrive' ? 'enter-outline' : 'exit-outline'} size={18} color={colors.primary} />
+            <Text style={{ flex: 1, color: colors.text, fontFamily: font.medium }} numberOfLines={2}>
+              {r.trigger === 'arrive' ? 'Al llegar a' : 'Al salir de'} {r.placeName}: {r.text}
+            </Text>
+            <Pressable onPress={async () => setList(await removeReminder(r.id))} hitSlop={8}>
+              <Ionicons name="close-circle" size={20} color={colors.faint} />
+            </Pressable>
+          </View>
+        ))}
+      </Card>
+    </View>
+  );
 }

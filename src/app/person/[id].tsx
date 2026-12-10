@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { RadarMap } from '@/components/RadarMap';
 import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber } from '@/lib/emergency';
@@ -114,6 +114,17 @@ export default function PersonScreen() {
       {!isMe ? (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 18 }}>
           {loc && p.sharing ? <Button title="🧭 Cómo llegar" style={{ flex: 1 }} onPress={directions} /> : null}
+          {circle ? (
+            <Button
+              title="👋 ¿Estás bien?"
+              variant="secondary"
+              style={{ flex: 1 }}
+              onPress={async () => {
+                const { error } = await supabase.rpc('nudge_member', { c: circle.id, who: id });
+                Alert.alert(error ? 'No se pudo' : 'Enviado 👋', error ? error.message : `Avisamos a ${p.name} para que confirme que está bien.`);
+              }}
+            />
+          ) : null}
           {cameraReady() && p.camera_consent && circle ? (
             <Button title="📹 Check-in de cámara" variant="secondary" style={{ flex: 1 }} onPress={() => requestCheckin(circle.id, id, p.name)} />
           ) : null}

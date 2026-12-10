@@ -321,6 +321,16 @@ export default function MapScreen() {
                     {!isMe && l && m.profile.sharing && !l.bubble_radius_m ? (
                       <PersonAction icon="car" label="Cómo llegar" onPress={() => directionsTo(l.lat, l.lng)} />
                     ) : null}
+                    {!isMe && circle ? (
+                      <PersonAction
+                        icon="hand-left"
+                        label="¿Estás bien?"
+                        onPress={async () => {
+                          const { error } = await supabase.rpc('nudge_member', { c: circle.id, who: m.user_id });
+                          Alert.alert(error ? 'No se pudo' : 'Enviado 👋', error ? error.message : `Avisamos a ${m.profile.name} para que confirme que está bien.`);
+                        }}
+                      />
+                    ) : null}
                     {!isMe && cameraReady() && m.profile.camera_consent && circle ? (
                       <PersonAction icon="videocam" label="Cámara" onPress={() => requestCheckin(circle.id, m.user_id, m.profile.name)} />
                     ) : null}

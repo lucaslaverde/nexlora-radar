@@ -65,7 +65,13 @@
           "motionPermission": "Nexlora Radar usa el movimiento del móvil mientras conduces para detectar posibles accidentes y avisar a tu familia."
         }
       ],
-      "@config-plugins/react-native-webrtc"
+      "@config-plugins/react-native-webrtc",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nexlora Radar accede a tus fotos para que puedas compartirlas en el chat del círculo."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false,
