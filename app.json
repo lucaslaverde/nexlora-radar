@@ -75,7 +75,7 @@
     ],
     "experiments": {
       "typedRoutes": false,
-      "baseUrl": "/nexlora-radar"
+      "baseUrl": "/nexlora-radar/app"
     },
     "extra": {},
     "web": {
