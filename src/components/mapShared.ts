@@ -54,14 +54,32 @@ html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system
   border-radius:999px;padding:4px 9px 4px 6px;box-shadow:0 2px 8px rgba(20,10,60,.16);white-space:nowrap}
 .pl .pin{width:16px;height:16px;border-radius:50%;background:#ECE8FE;display:flex;align-items:center;justify-content:center;font-size:9px}
 .leaflet-control-attribution{font-size:8px;opacity:.6}
-/* Suaviza el mapa de calles para un look moderno y limpio, tipo Life360 (no recargado). */
-.leaflet-tile-pane{filter:saturate(.82) brightness(1.04) contrast(.96)}
+/* Suaviza el mapa de calles para un look moderno y limpio, tipo Life360 (no recargado). En satélite no se aplica. */
+body:not(.sat) .leaflet-tile-pane{filter:saturate(.82) brightness(1.04) contrast(.96)}
+/* Selector de tipo de mapa (Mapa / Satélite), como Life360 */
+.mtypes{display:flex;background:#fff;border-radius:999px;padding:3px;margin:118px 0 0 10px !important;gap:2px;box-shadow:0 2px 10px rgba(20,10,60,.22)}
+.mtypes button{border:0;background:transparent;font-family:inherit;font-weight:700;font-size:12px;color:#6b6980;padding:7px 13px;border-radius:999px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mtypes button.on{background:#6C4CF1;color:#fff;box-shadow:0 2px 6px rgba(108,76,241,.4)}
 </style></head><body><div id="map"></div><script>
 var map=L.map('map',{zoomControl:false,attributionControl:true,zoomSnap:.25}).setView([40.4168,-3.7038],5);
-// Esri World Street Map: mapa real con calles, parques verdes y agua azul, sin claves ni tokens.
-// Un filtro CSS lo suaviza para que se vea moderno y limpio, como el de Life360.
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{
-  maxZoom:18,attribution:'© Esri'}).addTo(map);
+// Capas base: calles (Esri World Street Map) y satélite (Esri World Imagery + etiquetas), sin claves ni tokens.
+var streets=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,attribution:'© Esri'}).addTo(map);
+var sat=L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'}),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19})
+]);
+var MT=L.control({position:'topleft'});
+MT.onAdd=function(){var d=L.DomUtil.create('div','mtypes');
+  d.innerHTML='<button data-t="map" class="on">Mapa</button><button data-t="sat">Satélite</button>';
+  L.DomEvent.disableClickPropagation(d);L.DomEvent.disableScrollPropagation(d);
+  d.onclick=function(e){var b=e.target.closest('button');if(b)setType(b.getAttribute('data-t'))};
+  return d};
+MT.addTo(map);
+function setType(t){
+  if(t==='sat'){map.removeLayer(streets);sat.addTo(map);document.body.classList.add('sat');}
+  else{map.removeLayer(sat);streets.addTo(map);document.body.classList.remove('sat');}
+  var bs=document.querySelectorAll('.mtypes button');for(var i=0;i<bs.length;i++){bs[i].classList.toggle('on',bs[i].getAttribute('data-t')===t);}
+}
 var people={},acc={},places={},fitted=false,route=null,routeKey='';
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage({radar:s},'*')}
