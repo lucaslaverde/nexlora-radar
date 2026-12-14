@@ -6,6 +6,7 @@ import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber } from '@/lib/emergency';
 import { Avatar, Battery, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters, formatDistance, initials, timeAgo } from '@/lib/geo';
+import { reverseGeocode } from '@/lib/geocode';
 import { activeSos, isStale, placeAt, statusLine } from '@/lib/status';
 import { demoHistory } from '@/lib/demo';
 import { describeEvent, useApp } from '@/lib/store';
@@ -31,6 +32,7 @@ export default function PersonScreen() {
   const { profiles, locations, places, events, session, demo, circle } = useApp();
   const [history, setHistory] = useState<Point[]>([]);
   const [now, setNow] = useState(Date.now());
+  const [address, setAddress] = useState<string | null>(null);
   const p = profiles[id];
   const loc = locations[id];
   const isMe = id === session?.user.id;
@@ -41,6 +43,16 @@ export default function PersonScreen() {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+
+  // Dirección real (calle/barrio) de la ubicación actual, estilo Life360.
+  useEffect(() => {
+    let on = true;
+    if (loc && p?.sharing) reverseGeocode(loc.lat, loc.lng).then((a) => on && setAddress(a));
+    else setAddress(null);
+    return () => {
+      on = false;
+    };
+  }, [loc?.lat, loc?.lng, p?.sharing]);
 
   const [day, setDay] = useState(0); // 0 = hoy, 1 = ayer… hasta 29
   const days = useMemo(
@@ -172,6 +184,9 @@ export default function PersonScreen() {
               {isMe ? ' (tú)' : ''}
             </Text>
             <Text style={[styles.p, { textAlign: 'center', marginTop: -2 }]}>{statusLine(loc, places, myLoc, isMe, p.sharing)}</Text>
+            {address && loc && p.sharing ? (
+              <Text style={{ color: colors.text, fontFamily: font.semibold, fontSize: 14, textAlign: 'center' }}>📍 {address}</Text>
+            ) : null}
             {loc && p.sharing ? (
               <Text style={{ color: colors.muted, fontSize: 13 }}>Actualizado {timeAgo(loc.updated_at)}</Text>
             ) : null}
