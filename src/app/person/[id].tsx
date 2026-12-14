@@ -47,7 +47,8 @@ export default function PersonScreen() {
   // Dirección real (calle/barrio) de la ubicación actual, estilo Life360.
   useEffect(() => {
     let on = true;
-    if (loc && p?.sharing) reverseGeocode(loc.lat, loc.lng).then((a) => on && setAddress(a));
+    // Con burbuja (zona aproximada) no mostramos dirección: sería revelar el punto.
+    if (loc && p?.sharing && !loc.bubble_radius_m) reverseGeocode(loc.lat, loc.lng).then((a) => on && setAddress(a));
     else setAddress(null);
     return () => {
       on = false;

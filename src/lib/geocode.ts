@@ -1,37 +1,58 @@
 // Geocodificación inversa: convierte coordenadas en una dirección legible
 // («Calle de Goya, Salamanca») para mostrarla en la ficha de persona, como Life360.
 //
-// Usa Nominatim (OpenStreetMap), sin clave. Se cachea por coordenada redondeada
-// para no repetir llamadas, y solo se consulta bajo demanda (al abrir una ficha),
-// no de forma masiva. Nota de privacidad: es el navegador de quien MIRA el que
-// pide la dirección de un punto ya compartido dentro del círculo; nosotros no
-// enviamos ubicaciones a terceros con fines de perfilado ni publicidad.
+// Privacidad (es nuestra bandera frente a 360):
+//  - En el MÓVIL instalado usamos el geocodificador del propio sistema operativo
+//    (Apple / Google), así la ubicación NO sale hacia ningún tercero nuestro.
+//  - En la WEB (demo) no hay geocodificador nativo, así que consultamos Nominatim
+//    (OpenStreetMap) pero REDONDEANDO las coordenadas a ~100 m: nunca el punto
+//    exacto. Nunca para perfilado ni publicidad.
+//  - Con la «burbuja» activada no se geocodifica (el llamador lo omite).
+//  - Se cachea por coordenada y solo se consulta bajo demanda (al abrir una ficha).
+import { Platform } from 'react-native';
+import * as Location from 'expo-location';
 
 const cache = new Map<string, string | null>();
 
+function makeLabel(parts: (string | null | undefined)[]): string | null {
+  const p = parts.filter(Boolean) as string[];
+  return p.length ? p.slice(0, 2).join(', ') : null;
+}
+
 export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
-  const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
   if (cache.has(key)) return cache.get(key) ?? null;
+
+  let result: string | null = null;
   try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=es`,
-      { headers: { Accept: 'application/json' } },
-    );
-    if (!r.ok) {
-      cache.set(key, null);
-      return null;
+    if (Platform.OS !== 'web') {
+      // Geocodificador del sistema: la ubicación no sale a terceros nuestros.
+      const r = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+      const a = r[0];
+      if (a) {
+        const street = a.street ? (a.streetNumber ? `${a.street} ${a.streetNumber}` : a.street) : a.name ?? null;
+        const area = a.district ?? a.subregion ?? a.city ?? null;
+        result = makeLabel([street, area]);
+      }
+    } else {
+      // Web: redondeamos a ~100 m para no exponer el punto exacto.
+      const rlat = Math.round(lat * 1000) / 1000;
+      const rlng = Math.round(lng * 1000) / 1000;
+      const resp = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${rlat}&lon=${rlng}&zoom=16&addressdetails=1&accept-language=es`,
+        { headers: { Accept: 'application/json' } },
+      );
+      if (resp.ok) {
+        const d = await resp.json();
+        const a = d.address ?? {};
+        const street = a.road ?? a.pedestrian ?? a.footway ?? null;
+        const area = a.suburb ?? a.neighbourhood ?? a.quarter ?? a.city_district ?? a.city ?? a.town ?? null;
+        result = makeLabel([street, area]) ?? (typeof d.display_name === 'string' ? d.display_name.split(',').slice(0, 2).join(',').trim() : null);
+      }
     }
-    const d = await r.json();
-    const a = d.address ?? {};
-    const street = a.road ? (a.house_number ? `${a.road} ${a.house_number}` : a.road) : a.pedestrian ?? a.footway ?? null;
-    const area = a.suburb ?? a.neighbourhood ?? a.quarter ?? a.city_district ?? null;
-    const city = a.city ?? a.town ?? a.village ?? a.municipality ?? null;
-    const parts = [street, area ?? city].filter(Boolean) as string[];
-    const label = parts.length ? parts.slice(0, 2).join(', ') : typeof d.display_name === 'string' ? d.display_name.split(',').slice(0, 2).join(',').trim() : null;
-    cache.set(key, label);
-    return label;
   } catch {
-    cache.set(key, null);
-    return null;
+    result = null;
   }
+  cache.set(key, result);
+  return result;
 }
