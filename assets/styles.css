@@ -347,7 +347,7 @@ h1, h2, h3 { line-height: 1.08; letter-spacing: -0.02em; font-weight: 800; }
   .hero-grid { grid-template-columns: 1fr; gap: 10px; text-align: center; }
   .hero .lead { margin-left: auto; margin-right: auto; }
   .hero-cta, .hero-trust { justify-content: center; }
-  .hero-visual { min-height: 520px; margin-top: 20px; }
+  .hero-visual { min-height: auto; margin-top: 30px; padding-bottom: 10px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .card.span-3, .card.span-2, .card.span-6 { grid-column: span 2; }
   .card.feature-lg { grid-template-columns: 1fr; }
@@ -364,8 +364,11 @@ h1, h2, h3 { line-height: 1.08; letter-spacing: -0.02em; font-weight: 800; }
   .card.span-3, .card.span-2, .card.span-6 { grid-column: span 1; }
   .pricing-grid { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr; }
-  .float-card { transform: scale(0.88); }
-  .fc-2 { right: -6px; }
+  .phone { width: 258px; }
+  .float-card { transform: scale(0.84); }
+  .fc-1 { left: -4px; }
+  .fc-2 { right: -4px; }
+  .fc-3 { left: -4px; }
   .btn-lg { padding: 15px 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
