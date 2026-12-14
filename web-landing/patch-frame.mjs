@@ -13,6 +13,10 @@ if (!file) {
 }
 
 const style = `<style id="desktop-frame">
+/* Móvil: usa la altura real visible (dvh) para que la barra inferior no quede
+   detrás de la barra del navegador. Sin esto, en el móvil "se corta abajo". */
+html,body{height:100vh;height:100dvh}
+#root{height:100vh;height:100dvh}
 @media (min-width:860px){
   html,body{height:100%;background:#0a0a12}
   body{overflow:hidden}

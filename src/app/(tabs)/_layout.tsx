@@ -11,7 +11,7 @@ import { colors, font } from '@/lib/theme';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 const icon =
   (name: IconName) =>
-  ({ color, size }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={size} />;
+  ({ color }: { color: unknown; size: number }) => <Ionicons name={name} color={color as string} size={23} />;
 
 export default function TabsLayout() {
   const { ready, session, circlesLoaded, circles, demo, unreadChat } = useApp();
@@ -43,12 +43,13 @@ export default function TabsLayout() {
         tabBarStyle: {
           borderTopColor: colors.hairline,
           backgroundColor: '#fff',
-          height: 64 + (Platform.OS === 'web' ? 8 : insets.bottom),
-          paddingBottom: Platform.OS === 'web' ? 12 : insets.bottom ? insets.bottom - 4 : 8,
+          height: Platform.OS === 'web' ? 78 : 60 + insets.bottom,
+          paddingBottom: Platform.OS === 'web' ? 18 : insets.bottom ? insets.bottom : 12,
           paddingTop: 8,
         },
-        tabBarLabelStyle: { fontFamily: font.bold, fontSize: 11, marginTop: 2 },
+        tabBarLabelStyle: { fontFamily: font.bold, fontSize: 10.5, letterSpacing: -0.2, lineHeight: 14, marginTop: 3 },
         tabBarItemStyle: { paddingTop: 2 },
+        tabBarIconStyle: { marginBottom: -1 },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Mapa', tabBarIcon: icon('map') }} />

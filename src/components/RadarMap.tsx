@@ -17,12 +17,14 @@ type Props = {
   people: MapPerson[];
   places: MapPlace[];
   route?: MapRoute;
+  /** Espacio libre para la cabecera y el panel (px, o fracción de altura si <=1). */
+  fitPad?: { top: number; bottom: number };
   onSelectPerson?: (id: string) => void;
   onSelectPlace?: (id: string) => void;
 };
 
 export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
-  { people, places, route = null, onSelectPerson, onSelectPlace },
+  { people, places, route = null, fitPad, onSelectPerson, onSelectPlace },
   ref,
 ) {
   const web = useRef<WebViewRef>(null);
@@ -35,9 +37,9 @@ export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
 
   useEffect(() => {
     if (!loaded) return;
-    const payload = JSON.stringify({ people, places, route }).replace(/</g, '\\u003c');
+    const payload = JSON.stringify({ people, places, route, fitPad }).replace(/</g, '\\u003c');
     web.current?.injectJavaScript(`window.update(${payload});true;`);
-  }, [loaded, people, places, route]);
+  }, [loaded, people, places, route, fitPad]);
 
   return (
     <View style={StyleSheet.absoluteFill}>

@@ -81,6 +81,10 @@ export default function MapScreen() {
     [places],
   );
 
+  // Deja libre la zona de la cabecera (arriba) y del panel de personas (abajo),
+  // para que los marcadores caigan siempre en la franja visible del mapa.
+  const fitPad = useMemo(() => ({ top: insets.top + 118, bottom: 0.49 }), [insets.top]);
+
   // Enfocar a una persona cuando se llega desde un aviso (?focus=id)
   useEffect(() => {
     if (!params.focus) return;
@@ -167,6 +171,7 @@ export default function MapScreen() {
         ref={map}
         people={people}
         places={mapPlaces}
+        fitPad={fitPad}
         onSelectPerson={selectPerson}
       />
 

@@ -7,12 +7,14 @@ type Props = {
   people: MapPerson[];
   places: MapPlace[];
   route?: MapRoute;
+  /** Espacio libre para la cabecera y el panel (px, o fracción de altura si <=1). */
+  fitPad?: { top: number; bottom: number };
   onSelectPerson?: (id: string) => void;
   onSelectPlace?: (id: string) => void;
 };
 
 export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
-  { people, places, route = null, onSelectPerson, onSelectPlace },
+  { people, places, route = null, fitPad, onSelectPerson, onSelectPlace },
   ref,
 ) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -42,8 +44,8 @@ export const RadarMap = forwardRef<RadarMapHandle, Props>(function RadarMap(
   }, []);
 
   useEffect(() => {
-    if (loaded) post('update', { people, places, route });
-  }, [loaded, people, places, route]);
+    if (loaded) post('update', { people, places, route, fitPad });
+  }, [loaded, people, places, route, fitPad]);
 
   return (
     <iframe
