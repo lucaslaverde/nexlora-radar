@@ -19,7 +19,15 @@ export type MapPerson = {
 };
 export type MapPlace = { id: string; name: string; lat: number; lng: number; radius: number };
 /** Recorrido dibujado (historial o trayecto en coche). */
-export type MapRoute = { points: [number, number][]; color: string; key: string } | null;
+export type MapRoute = {
+  points: [number, number][];
+  color: string;
+  key: string;
+  /** Paradas numeradas del día (historial tipo Life360). */
+  stops?: { lat: number; lng: number; n: number; home?: boolean; saved?: boolean }[];
+  /** Reproducción: índice del último punto ya recorrido (el resto se ve tenue). */
+  cut?: number;
+} | null;
 export type RadarMapHandle = { focus: (lat: number, lng: number, zoom?: number) => void; fitAll: () => void };
 
 export const MAP_HTML = `<!doctype html><html><head>
@@ -54,6 +62,9 @@ html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system
   border-radius:999px;padding:4px 9px 4px 6px;box-shadow:0 2px 8px rgba(20,10,60,.16);white-space:nowrap;
   transform:translate(-50%,24px)}
 .pl .pin{width:16px;height:16px;border-radius:50%;background:#ECE8FE;display:flex;align-items:center;justify-content:center;font-size:9px}
+.stp{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--c);color:#15162B;font-weight:800;font-size:11px;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(20,10,60,.25);box-sizing:border-box}
+.stp.h{background:var(--c);color:#fff}
 .leaflet-control-attribution{font-size:8px;opacity:.6}
 /* Suaviza el mapa de calles para un look moderno y limpio, tipo Life360 (no recargado). En satélite no se aplica. */
 body:not(.sat) .leaflet-tile-pane{filter:saturate(.82) brightness(1.04) contrast(.96)}
@@ -80,7 +91,7 @@ function setType(t){
   else{map.removeLayer(sat);streets.addTo(map);document.body.classList.remove('sat');}
   var bs=document.querySelectorAll('.mtypes button');for(var i=0;i<bs.length;i++){bs[i].classList.toggle('on',bs[i].getAttribute('data-t')===t);}
 }
-var people={},acc={},places={},fitted=false,route=null,routeKey='';
+var people={},acc={},places={},fitted=false,route=null,routeKey='',routeLine=null,routePlayed=null;
 // Encuadre: cuánto espacio dejar libre arriba (cabecera) y abajo (panel).
 // top/bottom en px, o fracción de la altura si es <=1. Cada pantalla lo ajusta.
 var fitPad={top:60,bottom:60};
@@ -128,17 +139,32 @@ window.update=function(d){
   Object.keys(places).forEach(function(id){if(!seenP[id]){places[id].c.remove();places[id].l.remove();delete places[id]}});
   var rk=d.route?d.route.key:'';
   if(rk!==routeKey){routeKey=rk;
-    if(route){route.forEach(function(x){map.removeLayer(x)});route=null}
+    if(route){route.forEach(function(x){map.removeLayer(x)});route=null;routeLine=null;routePlayed=null}
     if(d.route&&d.route.points.length){
       var pts=d.route.points;
-      var line=L.polyline(pts,{color:d.route.color,weight:5,opacity:.85}).addTo(map);
-      var a=L.circleMarker(pts[0],{radius:7,color:'#fff',weight:3,fillColor:'#12B886',fillOpacity:1}).addTo(map);
-      var b=L.circleMarker(pts[pts.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#F0384B',fillOpacity:1}).addTo(map);
-      route=[line,a,b];
-      if(pts.length>1)map.fitBounds(line.getBounds(),{padding:[40,40],maxZoom:16});else map.setView(pts[0],15);
+      var line=L.polyline(pts,{color:d.route.color,weight:5,opacity:.85,lineJoin:'round'}).addTo(map);
+      routeLine=line;routePlayed=null;route=[line];
+      if(d.route.stops&&d.route.stops.length){
+        d.route.stops.forEach(function(s){
+          route.push(L.marker([s.lat,s.lng],{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],
+            html:'<div class="stp'+(s.home||s.saved?' h':'')+'" style="--c:'+esc(d.route.color)+'">'+(s.home?'🏠':s.saved?'★':s.n)+'</div>'})}).addTo(map));
+        });
+      }else{
+        route.push(L.circleMarker(pts[0],{radius:7,color:'#fff',weight:3,fillColor:'#12B886',fillOpacity:1}).addTo(map));
+        route.push(L.circleMarker(pts[pts.length-1],{radius:7,color:'#fff',weight:3,fillColor:'#F0384B',fillOpacity:1}).addTo(map));
+      }
+      if(pts.length>1){var pd=pads();map.fitBounds(line.getBounds(),{paddingTopLeft:[30,pd[0]],paddingBottomRight:[30,pd[1]],maxZoom:16});}else map.setView(pts[0],15);
       fitted=true;
     }
   }
+  // Reproducción: tramo recorrido en color fuerte, el resto tenue.
+  if(routeLine&&d.route&&typeof d.route.cut==='number'){
+    var played=d.route.points.slice(0,d.route.cut+1);
+    if(d.people.length){var pp=d.people[0];played.push([pp.lat,pp.lng]);}
+    if(!routePlayed){routePlayed=L.polyline(played,{color:d.route.color,weight:6,opacity:1,lineJoin:'round'}).addTo(map);route.push(routePlayed);}
+    else routePlayed.setLatLngs(played);
+    routeLine.setStyle({opacity:.3});
+  }else if(routeLine){routeLine.setStyle({opacity:.85});if(routePlayed){routePlayed.setLatLngs([]);}}
   if(!fitted&&d.people.length){fitted=true;window.fitAll();}
 };
 // Devuelve [top,bottom] en px, respetando fitPad y sin pasarse del tamaño del mapa.

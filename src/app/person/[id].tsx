@@ -2,12 +2,13 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { RadarMap, type MapPerson } from '@/components/RadarMap';
+import { DayTimeline } from '@/components/DayTimeline';
 import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber } from '@/lib/emergency';
 import { Avatar, Battery, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { distanceMeters, formatDistance, initials, timeAgo } from '@/lib/geo';
 import { reverseGeocode } from '@/lib/geocode';
-import { activeSos, isStale, placeAt, statusLine } from '@/lib/status';
+import { activeSos, isStale, statusLine } from '@/lib/status';
 import { demoHistory } from '@/lib/demo';
 import { describeEvent, useApp } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -85,14 +86,6 @@ export default function PersonScreen() {
       .then(({ data }) => setHistory((data ?? []) as Point[]));
   }, [id, demo, day, days]);
 
-  const route = useMemo(
-    () =>
-      history.length
-        ? { points: [...history].reverse().map((h) => [h.lat, h.lng] as [number, number]), color: profiles[id]?.color ?? colors.primary, key: `${id}-${day}-${history.length}` }
-        : null,
-    [history, id, day, profiles],
-  );
-
   // Persona en el mapa superior (ubicación actual en vivo).
   const mapPeople = useMemo<MapPerson[]>(() => {
     if (!loc || !p?.sharing) return [];
@@ -115,21 +108,6 @@ export default function PersonScreen() {
       },
     ];
   }, [loc, p, id, isMe, sos, now]);
-
-  // Resumen del día: tramos en lugares conocidos y kilómetros recorridos.
-  const summary = useMemo(() => {
-    let km = 0;
-    for (let i = 1; i < history.length; i++) {
-      km += distanceMeters(history[i - 1].lat, history[i - 1].lng, history[i].lat, history[i].lng) / 1000;
-    }
-    const stops: { name: string; at: string }[] = [];
-    for (const h of [...history].reverse()) {
-      const pl = placeAt({ ...h, user_id: id, accuracy: null, speed: null, battery: null, is_charging: null, updated_at: h.recorded_at }, places);
-      const label = pl?.name ?? null;
-      if (label && stops[stops.length - 1]?.name !== label) stops.push({ name: label, at: h.recorded_at });
-    }
-    return { km, stops: stops.reverse() };
-  }, [history, places, id]);
 
   if (!p) return <View style={styles.screen} />;
   const personEvents = events.filter((e) => e.user_id === id).slice(0, 15);
@@ -264,7 +242,7 @@ export default function PersonScreen() {
             </>
           ) : null}
 
-          <SectionTitle>Historial (30 días)</SectionTitle>
+          <SectionTitle>Recorrido del día</SectionTitle>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 10 }}>
             {days.map((d, i) => (
               <Pressable
@@ -285,24 +263,13 @@ export default function PersonScreen() {
               </Pressable>
             ))}
           </ScrollView>
-          <View style={{ height: 260, borderRadius: 20, overflow: 'hidden', marginBottom: 12, backgroundColor: '#E8ECF2' }}>
-            <RadarMap people={[]} places={places.map((pl) => ({ id: pl.id, name: pl.name, lat: pl.lat, lng: pl.lng, radius: pl.radius_m }))} route={route} />
-            {!history.length ? (
-              <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
-                <Text style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12, color: colors.muted, fontFamily: font.semibold }}>Sin recorrido ese día</Text>
-              </View>
-            ) : null}
-          </View>
-          <Card style={{ gap: 10 }}>
-            <Text style={{ color: colors.text, fontFamily: font.bold, fontSize: 16 }}>
-              {history.length ? `${formatDistance(summary.km * 1000)} recorridos` : 'Sin recorrido registrado'}
-            </Text>
-            {summary.stops.map((s, i) => (
-              <Text key={i} style={{ color: colors.muted }}>
-                📍 {s.name} · {new Date(s.at).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
-              </Text>
-            ))}
-          </Card>
+          <DayTimeline
+            rows={history}
+            person={{ id, name: p.name, color: p.color, photo: p.avatar_url }}
+            places={places}
+            isToday={day === 0}
+            dayKey={String(day)}
+          />
 
           <SectionTitle>Avisos recientes</SectionTitle>
           <Card style={{ gap: 10 }}>

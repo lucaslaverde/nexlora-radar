@@ -175,25 +175,146 @@ export function demoInside(locs: Record<string, Loc>): Record<string, string | n
 }
 
 /** Recorrido simulado para la ficha de persona (cualquier día de los últimos 30). */
+// ---- Día completo de cada persona (historial tipo Life360) ----
+const REST: LatLng = [40.4318, -3.6868]; // café cerca del trabajo de Marta
+const GYM: LatLng = [40.4176, -3.6741];
+const SUPER: LatLng = [40.4088, -3.6719];
+const RETIRO: LatLng = [40.4153, -3.6845];
+const CAFE_RETIRO: LatLng = [40.4176, -3.6869];
+const P_CASA_TRABAJO: LatLng[] = [CASA, [40.4135, -3.6788], [40.4181, -3.6822], [40.4236, -3.6868], [40.4291, -3.6889], TRABAJO];
+const P_TRABAJO_REST: LatLng[] = [TRABAJO, [40.4333, -3.6889], REST];
+const P_TRABAJO_COLEGIO: LatLng[] = [TRABAJO, [40.4291, -3.6889], [40.4252, -3.6801], [40.4226, -3.6741], COLEGIO];
+const P_COLEGIO_CASA: LatLng[] = [COLEGIO, [40.4171, -3.6712], [40.4136, -3.6736], CASA];
+const P_CASA_COLEGIO_PIE: LatLng[] = [CASA, [40.4141, -3.6731], [40.4176, -3.6713], COLEGIO];
+const P_CASA_RETIRO: LatLng[] = [CASA, [40.4127, -3.6779], [40.4139, -3.6812], RETIRO];
+const P_RETIRO_VUELTA: LatLng[] = [RETIRO, [40.4176, -3.6869], [40.4187, -3.6832], [40.4165, -3.6801], [40.4138, -3.6812], RETIRO];
+const P_RETIRO_CAFE: LatLng[] = [RETIRO, CAFE_RETIRO];
+const P_CASA_GYM: LatLng[] = [CASA, [40.4141, -3.6749], GYM];
+const P_CASA_SUPER: LatLng[] = [CASA, [40.4101, -3.6741], SUPER];
+const back = (path: LatLng[]) => [...path].reverse();
+
+/** Paso del guion: quedarse en un sitio hasta la hora `until` (minutos del día) o ir por un camino. */
+type Step = { stay: LatLng; until: number } | { go: LatLng[]; min: number };
+const H = (h: number, m = 0) => h * 60 + m;
+
+function daySteps(id: string, weekend: boolean): Step[] {
+  if (weekend) {
+    const walk: Step[] = [
+      { stay: CASA, until: H(10, 20) },
+      { go: P_CASA_RETIRO, min: 14 },
+      { go: P_RETIRO_VUELTA, min: 32 },
+      { go: P_RETIRO_CAFE, min: 4 },
+      { stay: CAFE_RETIRO, until: H(12, 40) },
+      { go: back([...P_CASA_RETIRO, CAFE_RETIRO]), min: 18 },
+      { stay: CASA, until: H(18, 10) },
+      { go: P_CASA_SUPER, min: 9 },
+      { stay: SUPER, until: H(18, 45) },
+      { go: back(P_CASA_SUPER), min: 9 },
+      { stay: CASA, until: H(24) },
+    ];
+    return id === DEMO_USER_ID || id === 'demo-pablo' ? walk.slice(0, 7).concat({ stay: CASA, until: H(24) }) : walk;
+  }
+  switch (id) {
+    case 'demo-marta':
+      return [
+        { stay: CASA, until: H(7, 48) },
+        { go: P_CASA_TRABAJO, min: 8 },
+        { stay: TRABAJO, until: H(14, 5) },
+        { go: P_TRABAJO_REST, min: 7 },
+        { stay: REST, until: H(15) },
+        { go: back(P_TRABAJO_REST), min: 7 },
+        { stay: TRABAJO, until: H(18, 25) },
+        { go: P_TRABAJO_COLEGIO, min: 7 },
+        { stay: COLEGIO, until: H(18, 55) },
+        { go: P_COLEGIO_CASA, min: 4 },
+        { stay: CASA, until: H(24) },
+      ];
+    case 'demo-pablo':
+      return [
+        { stay: CASA, until: H(7, 38) },
+        { go: P_CASA_COLEGIO_PIE, min: 16 },
+        { stay: COLEGIO, until: H(18, 55) },
+        { go: P_COLEGIO_CASA, min: 4 },
+        { stay: CASA, until: H(24) },
+      ];
+    case 'demo-lucia':
+      return [
+        { stay: CASA, until: H(9, 20) },
+        { go: P_CASA_RETIRO, min: 14 },
+        { go: P_RETIRO_VUELTA, min: 34 },
+        { go: P_RETIRO_CAFE, min: 4 },
+        { stay: CAFE_RETIRO, until: H(11, 50) },
+        { go: back([...P_CASA_RETIRO, CAFE_RETIRO]), min: 18 },
+        { stay: CASA, until: H(17, 5) },
+        { go: P_CASA_SUPER, min: 9 },
+        { stay: SUPER, until: H(17, 40) },
+        { go: back(P_CASA_SUPER), min: 9 },
+        { stay: CASA, until: H(24) },
+      ];
+    default: // Alex (tú)
+      return [
+        { stay: CASA, until: H(8, 35) },
+        { go: P_CASA_GYM, min: 10 },
+        { stay: GYM, until: H(9, 50) },
+        { go: back(P_CASA_GYM), min: 10 },
+        { stay: CASA, until: H(17, 30) },
+        { go: P_CASA_SUPER, min: 3 },
+        { stay: SUPER, until: H(18, 5) },
+        { go: back(P_CASA_SUPER), min: 3 },
+        { stay: CASA, until: H(24) },
+      ];
+  }
+}
+
+function pointOnPath(path: LatLng[], f: number): LatLng {
+  const total = routeLength(path);
+  let d = total * Math.min(1, Math.max(0, f));
+  for (let i = 1; i < path.length; i++) {
+    const seg = distanceMeters(path[i - 1][0], path[i - 1][1], path[i][0], path[i][1]);
+    if (d <= seg || i === path.length - 1) {
+      const k = seg ? Math.min(1, d / seg) : 0;
+      return [path[i - 1][0] + (path[i][0] - path[i - 1][0]) * k, path[i - 1][1] + (path[i][1] - path[i - 1][1]) * k];
+    }
+    d -= seg;
+  }
+  return path[path.length - 1];
+}
+
+/** Historial de un día de la demo: puntos cada 10 min en las paradas y cada minuto en los trayectos. */
 export function demoHistory(id: string, day = 0): { lat: number; lng: number; recorded_at: string }[] {
-  const p = PEOPLE.find((x) => x.id === id);
-  if (!p) return [];
-  // Hoy: la última hora y media hasta ahora. Días anteriores: una franja de mañana.
-  let base: number;
-  if (day === 0) base = Date.now();
-  else {
-    const d = new Date();
-    d.setHours(10, 30, 0, 0);
-    d.setDate(d.getDate() - day);
-    base = d.getTime();
-  }
+  if (!PEOPLE.some((x) => x.id === id)) return [];
+  const d0 = new Date();
+  d0.setHours(0, 0, 0, 0);
+  d0.setDate(d0.getDate() - day);
+  const wd = d0.getDay();
+  const weekend = wd === 0 || wd === 6;
+  // Cada día un poco distinto (salidas unos minutos antes o después).
+  const seed = (day * 37 + id.length * 11) % 23;
+  const shift = seed - 11;
+  const limit = day === 0 ? Date.now() : d0.getTime() + 24 * 3600_000;
   const pts: { lat: number; lng: number; recorded_at: string }[] = [];
-  for (let m = 0; m <= 90; m += 1) {
-    const ms = base - m * 60_000;
-    const pos = positionAt(p, ms);
-    pts.push({ lat: pos.lat, lng: pos.lng, recorded_at: new Date(ms).toISOString() });
+  const push = (lat: number, lng: number, min: number) => {
+    const ms = d0.getTime() + min * 60_000;
+    if (ms <= limit) pts.push({ lat, lng, recorded_at: new Date(ms).toISOString() });
+  };
+  let t = 0;
+  for (const st of daySteps(id, weekend)) {
+    if ('stay' in st) {
+      const until = st.until >= H(24) ? H(24) - 1 : st.until + shift;
+      for (let m = t; m < until; m += 10) push(st.stay[0] + Math.sin(m) * 0.00012, st.stay[1] + Math.cos(m) * 0.00012, m);
+      push(st.stay[0], st.stay[1], until);
+      t = until;
+    } else {
+      for (let k = 1; k <= st.min; k++) {
+        // Velocidad que varía un poco (semáforos, curvas) como un GPS de verdad.
+        const f = k / st.min - 0.05 * Math.sin((2 * Math.PI * k) / st.min);
+        const [la, ln] = pointOnPath(st.go, f);
+        push(la, ln, t + k);
+      }
+      t += st.min;
+    }
   }
-  return pts; // del más reciente al más antiguo, como la consulta real
+  return pts.reverse(); // del más reciente al más antiguo, como la consulta real
 }
 
 /** Conversación de ejemplo para que el chat no salga vacío en la demo (con fotos y reacciones). */
