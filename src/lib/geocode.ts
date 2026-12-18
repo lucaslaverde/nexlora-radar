@@ -19,8 +19,31 @@ function makeLabel(parts: (string | null | undefined)[]): string | null {
   return p.length ? p.slice(0, 2).join(', ') : null;
 }
 
-export async function reverseGeocode(lat: number, lng: number): Promise<string | null> {
+const inflight = new Map<string, Promise<string | null>>();
+// Nominatim pide como máximo 1 consulta por segundo: en web las encolamos.
+let queue: Promise<unknown> = Promise.resolve();
+const GAP_MS = 1100;
+
+/** Dirección ya conocida (sin consultar), o undefined si aún no se ha pedido. */
+export function cachedAddress(lat: number, lng: number): string | null | undefined {
+  return cache.get(`${lat.toFixed(3)},${lng.toFixed(3)}`);
+}
+
+export function reverseGeocode(lat: number, lng: number): Promise<string | null> {
   const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
+  if (cache.has(key)) return Promise.resolve(cache.get(key) ?? null);
+  const running = inflight.get(key);
+  if (running) return running;
+  const job =
+    Platform.OS === 'web'
+      ? (queue = queue.then(() => lookup(key, lat, lng)).then((r) => new Promise<string | null>((ok) => setTimeout(() => ok(r), GAP_MS)))) as Promise<string | null>
+      : lookup(key, lat, lng);
+  const p = job.finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
+async function lookup(key: string, lat: number, lng: number): Promise<string | null> {
   if (cache.has(key)) return cache.get(key) ?? null;
 
   let result: string | null = null;

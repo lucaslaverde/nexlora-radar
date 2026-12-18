@@ -53,3 +53,23 @@ export function statusLine(
   parts.push(timeAgo(loc.updated_at));
   return parts.join(' · ');
 }
+
+/** Línea principal de la fila (como Life360): «En Casa» o la dirección real. */
+export function whereLine(loc: Loc | undefined, places: Place[], sharing: boolean, address?: string): { icon: 'home' | 'pin'; text: string } | null {
+  if (!sharing || !loc || loc.bubble_radius_m) return null;
+  const place = placeAt(loc, places);
+  if (place) return { icon: 'home', text: `En ${place.name}` };
+  if (address) return { icon: 'pin', text: address };
+  return null;
+}
+
+/** Línea secundaria: conduciendo/velocidad, distancia y «hace X» (sin repetir el lugar). */
+export function detailLine(loc: Loc, places: Place[], myLoc: Loc | undefined, isMe: boolean): string {
+  const parts: string[] = [];
+  const place = placeAt(loc, places);
+  const kmh = loc.speed != null ? loc.speed * 3.6 : 0;
+  if (kmh > 25 || loc.activity === 'driving') parts.push(`🚗 Conduciendo${kmh > 5 ? ` · ${Math.round(kmh)} km/h` : ''}`);
+  if (!isMe && myLoc && !place) parts.push(`a ${formatDistance(distanceMeters(myLoc.lat, myLoc.lng, loc.lat, loc.lng))}`);
+  parts.push(timeAgo(loc.updated_at));
+  return parts.join(' · ');
+}

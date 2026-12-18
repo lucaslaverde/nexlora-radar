@@ -10,7 +10,8 @@ import { Avatar, Battery, Button } from '@/components/ui';
 import { initials } from '@/lib/geo';
 import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber, emergencyText, sendEmergency, smsContacts } from '@/lib/emergency';
-import { activeSos, isStale, statusLine } from '@/lib/status';
+import { activeSos, detailLine, isStale, placeAt, statusLine, whereLine } from '@/lib/status';
+import { useAddresses } from '@/lib/useAddresses';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors, font, radius, shadow } from '@/lib/theme';
@@ -75,6 +76,17 @@ export default function MapScreen() {
         }),
     [members, locations, userId, events, now, selected],
   );
+
+  // Dirección real (calle, barrio) de quien no está en un lugar guardado.
+  const addrTargets = useMemo(
+    () =>
+      members
+        .map((m) => ({ m, l: locations[m.user_id] }))
+        .filter(({ m, l }) => l && m.profile.sharing && !l.bubble_radius_m && !placeAt(l, places))
+        .map(({ m, l }) => ({ id: m.user_id, lat: l.lat, lng: l.lng })),
+    [members, locations, places],
+  );
+  const addresses = useAddresses(addrTargets);
 
   const mapPlaces = useMemo(
     () => places.map((p) => ({ id: p.id, name: p.name, lat: p.lat, lng: p.lng, radius: p.radius_m })),
@@ -313,8 +325,21 @@ export default function MapScreen() {
                       {isMe ? ' (tú)' : ''}
                       {sos ? '  🚨 SOS' : ''}
                     </Text>
-                    <Text style={{ fontSize: 13, color: colors.muted, marginTop: 2 }} numberOfLines={1}>
-                      {statusLine(l, places, myLoc, isMe, m.profile.sharing)}
+                    {(() => {
+                      const where = whereLine(l, places, m.profile.sharing, addresses[m.user_id]);
+                      return where ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                          <Ionicons name={where.icon === 'home' ? 'home' : 'location'} size={13} color={where.icon === 'home' ? colors.primary : colors.textSoft} />
+                          <Text style={{ flex: 1, fontSize: 13.5, fontFamily: font.semibold, color: colors.textSoft }} numberOfLines={1}>
+                            {where.text}
+                          </Text>
+                        </View>
+                      ) : null;
+                    })()}
+                    <Text style={{ fontSize: 12.5, color: colors.muted, marginTop: 2 }} numberOfLines={1}>
+                      {l && m.profile.sharing && !l.bubble_radius_m
+                        ? detailLine(l, places, myLoc, isMe)
+                        : statusLine(l, places, myLoc, isMe, m.profile.sharing)}
                     </Text>
                   </View>
                   {l && m.profile.sharing ? <Battery level={l.battery} charging={l.is_charging} /> : null}
