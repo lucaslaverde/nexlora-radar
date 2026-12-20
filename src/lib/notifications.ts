@@ -49,12 +49,32 @@ export async function registerForPush(userId: string): Promise<PushStatus> {
     if (!projectId) return 'unavailable';
 
     const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+    await savePushToken(userId, token);
     return 'enabled';
   } catch (e) {
     console.warn('Push no disponible', e);
     return 'unavailable';
   }
+}
+
+/**
+ * Guarda el token push en la tabla privada push_tokens (solo la ve su dueño).
+ * Si la base de datos todavía no tiene esa tabla (falta correr supabase/v5.sql),
+ * lo guarda en el perfil como antes para no perder las notificaciones.
+ */
+async function savePushToken(userId: string, token: string) {
+  const { error } = await supabase
+    .from('push_tokens')
+    .upsert({ user_id: userId, token, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+}
+
+/** Borra el token push de este usuario (al cerrar sesión). */
+export async function clearPushToken(userId: string) {
+  await Promise.allSettled([
+    supabase.from('push_tokens').delete().eq('user_id', userId),
+    supabase.from('profiles').update({ push_token: null }).eq('id', userId),
+  ]);
 }
 
 /** Aviso local inmediato (sirve también en Expo Go). */

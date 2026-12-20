@@ -15,7 +15,7 @@ import {
   demoPlaces,
   demoProfiles,
 } from './demo';
-import { localNotify, registerForPush } from './notifications';
+import { clearPushToken, localNotify, registerForPush } from './notifications';
 import { isConfigured, supabase } from './supabase';
 import { invalidatePlacesCache, resetLocalState, setSharingLocal, startTracking } from './tracking';
 import type { Circle, Loc, Member, Place, Profile, RadarEvent } from './types';
@@ -389,7 +389,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [circleId, userId, reloadCircle]);
 
   const signOut = useCallback(async () => {
-    if (userId) await supabase.from('profiles').update({ push_token: null }).eq('id', userId);
+    if (userId) await clearPushToken(userId);
     await resetLocalState();
     await AsyncStorage.removeItem(ACTIVE_KEY);
     await supabase.auth.signOut();

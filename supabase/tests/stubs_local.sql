@@ -1,0 +1,15 @@
+create role anon nologin; create role authenticated nologin; create role service_role nologin;
+create schema auth; create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb default '{}');
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true),'')::uuid $$;
+grant usage on schema auth to anon, authenticated; grant execute on function auth.uid() to public;
+create schema net; create table net.log(id serial, url text, body jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb default '{}') returns bigint language sql as $$ insert into net.log(url, body) values (url, body) returning id $$;
+grant usage on schema net to public; grant all on net.log to public; grant usage on sequence net.log_id_seq to public;
+create schema cron; create table cron.job(jobname text primary key, sched text, cmd text);
+create function cron.schedule(n text, s text, c text) returns bigint language sql as $$ insert into cron.job values (n,s,c) on conflict (jobname) do update set cmd=excluded.cmd returning 1::bigint $$;
+create function cron.unschedule(n text) returns boolean language sql as $$ delete from cron.job where jobname = n returning true $$;
+create publication supabase_realtime;
+grant usage on schema public to anon, authenticated;
+alter default privileges in schema public grant all on tables to anon, authenticated;
+alter default privileges in schema public grant all on sequences to anon, authenticated;
+alter default privileges in schema public grant all on functions to anon, authenticated;

@@ -60,7 +60,7 @@ Lo que los usuarios llevan años pidiéndole a Life360 (y que su propio CEO admi
 - **Modo ahorro de batería** (su queja nº1): el GPS se consulta menos cuando estás quieto.
 - Y ya les ganamos de base en: **varios círculos**, **amigos** (no solo familia) y **versión web**.
 
-**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v3.sql` y `supabase/v4.sql`.
+**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v3.sql`, `supabase/v4.sql` y `supabase/v5.sql` (arreglos de seguridad).
 
 ## Demo web
 
