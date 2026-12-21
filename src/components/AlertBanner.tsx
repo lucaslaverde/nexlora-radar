@@ -7,7 +7,7 @@ import { colors, font } from '@/lib/theme';
 
 /** Aviso que aparece arriba cuando alguien del círculo llega, sale o pide ayuda. */
 export function AlertBanner() {
-  const { alert, dismissAlert } = useApp();
+  const { alert, dismissAlert, circle, setCircleId } = useApp();
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
@@ -25,6 +25,8 @@ export function AlertBanner() {
       <Pressable
         onPress={() => {
           dismissAlert();
+          // Aviso de otro círculo: cambiar a ese círculo para poder ver a la persona en el mapa.
+          if (alert.event.circle_id && alert.event.circle_id !== circle?.id) setCircleId(alert.event.circle_id);
           router.navigate({ pathname: '/', params: { focus: alert.event.user_id, t: String(Date.now()) } });
         }}
         style={{

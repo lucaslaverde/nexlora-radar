@@ -12,6 +12,7 @@ import { checkCrashTimeout } from './crash';
 import { fireReminders } from './reminders';
 import { processDriving } from './driving';
 import { distanceMeters } from './geo';
+import { flushOutbox, insertOrQueue } from './outbox';
 import { isConfigured, supabase } from './supabase';
 import type { Place } from './types';
 
@@ -31,6 +32,7 @@ const K = {
   insideState: 'radar.insideState',
   lowBatteryAlerted: 'radar.lowBatteryAlerted',
   batterySaver: 'radar.batterySaver',
+  lastCircles: 'radar.lastCircles',
 };
 
 const ENTER_MARGIN = 0; // dentro si distancia <= radio
@@ -82,15 +84,20 @@ export async function invalidatePlacesCache() {
 async function getPlaces(userId: string): Promise<PlacesCache> {
   const cached = await readJSON<PlacesCache | null>(K.placesCache, null);
   if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached;
-  const { data: mem } = await supabase.from('circle_members').select('circle_id').eq('user_id', userId);
+  // Copia de seguridad que NO se borra al invalidar: sirve sin conexión.
+  const backup = () => readJSON<PlacesCache>(K.lastCircles, { at: 0, circleIds: [], places: [] });
+  const { data: mem, error: memErr } = await supabase.from('circle_members').select('circle_id').eq('user_id', userId);
+  if (memErr) return cached ?? (await backup());
   const circleIds = (mem ?? []).map((m: { circle_id: string }) => m.circle_id);
   let places: Place[] = [];
   if (circleIds.length) {
-    const { data } = await supabase.from('places').select('*').in('circle_id', circleIds);
+    const { data, error } = await supabase.from('places').select('*').in('circle_id', circleIds);
+    if (error) return cached ?? (await backup());
     places = (data ?? []) as Place[];
   }
   const fresh = { at: Date.now(), circleIds, places };
   await AsyncStorage.setItem(K.placesCache, JSON.stringify(fresh));
+  await AsyncStorage.setItem(K.lastCircles, JSON.stringify(fresh));
   return fresh;
 }
 
@@ -112,6 +119,7 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
   sending = true;
   try {
     await checkCrashTimeout().catch(() => {});
+    flushOutbox().catch(() => {}); // si había avisos pendientes por falta de señal, se mandan ya
     const { latitude: exactLat, longitude: exactLng } = loc.coords;
     const { circleIds, places } = await getPlaces(userId);
 
@@ -142,7 +150,7 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
       charging = state === Battery.BatteryState.CHARGING || state === Battery.BatteryState.FULL;
     } catch {}
 
-    await supabase.from('locations').upsert({
+    const { error: upErr } = await supabase.from('locations').upsert({
       user_id: userId,
       lat,
       lng,
@@ -154,12 +162,13 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
       activity: driving && !bubble ? 'driving' : null,
       updated_at: new Date(loc.timestamp || Date.now()).toISOString(),
     });
-    await AsyncStorage.setItem(K.lastSent, JSON.stringify({ lat, lng, t: Date.now() }));
+    // Si no se pudo guardar (sin señal), no se marca como enviado: la próxima lectura lo reintenta.
+    if (!upErr) await AsyncStorage.setItem(K.lastSent, JSON.stringify({ lat, lng, t: Date.now() }));
 
     // Historial (30 días): como mucho cada 2 minutos o cada 150 m.
     const lh = await readJSON<{ lat: number; lng: number; t: number } | null>(K.lastHistory, null);
     if (!lh || Date.now() - lh.t > 120_000 || distanceMeters(lh.lat, lh.lng, lat, lng) > 150) {
-      await supabase.from('location_history').insert({ user_id: userId, lat, lng });
+      await insertOrQueue('location_history', [{ user_id: userId, lat, lng, recorded_at: new Date(loc.timestamp || Date.now()).toISOString() }]);
       await AsyncStorage.setItem(K.lastHistory, JSON.stringify({ lat, lng, t: Date.now() }));
     }
 
@@ -197,14 +206,15 @@ async function checkGeofences(userId: string, lat: number, lng: number, acc: num
     }
   }
   await AsyncStorage.setItem(K.insideState, JSON.stringify(next));
-  if (events.length) await supabase.from('events').insert(events);
+  if (events.length) await insertOrQueue('events', events as Record<string, unknown>[]);
 }
 
 async function checkBattery(userId: string, level: number | null, charging: boolean | null, circleIds: string[]) {
   if (level == null) return;
   const alerted = (await AsyncStorage.getItem(K.lowBatteryAlerted)) === '1';
   if (!alerted && level <= LOW_BATTERY && !charging && circleIds.length) {
-    await supabase.from('events').insert(
+    await insertOrQueue(
+      'events',
       circleIds.map((circle_id) => ({
         circle_id,
         user_id: userId,
@@ -383,7 +393,12 @@ export async function setSharing(userId: string, on: boolean) {
 /** Limpia el estado local al cerrar sesión. */
 export async function resetLocalState() {
   await stopTracking();
-  await AsyncStorage.multiRemove(Object.values(K));
+  await AsyncStorage.multiRemove([...Object.values(K), 'radar.outbox']);
+}
+
+/** Círculos guardados en el móvil (sirven aunque no haya conexión, p. ej. para un SOS). */
+export async function cachedCircleIds(): Promise<string[]> {
+  return (await readJSON<PlacesCache | null>(K.lastCircles, null))?.circleIds ?? [];
 }
 
 export async function currentPosition(): Promise<Location.LocationObject | null> {

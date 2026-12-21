@@ -18,6 +18,8 @@
 --     fingir un "no llegó" o un "se unió").
 --  7. Validaciones: colores, coordenadas, reacciones.
 --  8. Limpieza diaria garantizada de datos viejos (antes era al azar).
+--  9. Los avisos guardados sin conexión se aceptan con su hora real (hasta
+--     1 día de retraso), pero no con fechas inventadas.
 -- =====================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -186,6 +188,13 @@ create policy events_insert on public.events for insert with check (
   user_id = auth.uid()
   and is_circle_member(circle_id)
   and type in ('arrive','leave','sos','checkin','low_battery','crash','speeding','eta','bubble','trip')
+  -- La app puede mandar con retraso lo que guardó sin conexión (hasta 1 día), pero no fechas inventadas.
+  and created_at between now() - interval '1 day' and now() + interval '5 minutes'
+);
+drop policy if exists history_insert on public.location_history;
+create policy history_insert on public.location_history for insert with check (
+  user_id = auth.uid()
+  and recorded_at between now() - interval '1 day' and now() + interval '5 minutes'
 );
 
 -- ---------- 7. Validaciones -------------------------------------------

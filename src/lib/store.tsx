@@ -16,6 +16,7 @@ import {
   demoProfiles,
 } from './demo';
 import { clearPushToken, localNotify, registerForPush } from './notifications';
+import { flushOutbox } from './outbox';
 import { isConfigured, supabase } from './supabase';
 import { invalidatePlacesCache, resetLocalState, setSharingLocal, startTracking } from './tracking';
 import type { Circle, Loc, Member, Place, Profile, RadarEvent } from './types';
@@ -232,7 +233,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     startTracking().catch(() => {});
     registerForPush(userId).catch(() => {});
     const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') startTracking().catch(() => {});
+      if (s === 'active') {
+        startTracking().catch(() => {});
+        flushOutbox().catch(() => {});
+      }
     });
     return () => sub.remove();
   }, [userId, reloadMe, reloadCircles]);
@@ -284,6 +288,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     reloadCircle();
   }, [reloadCircle]);
+
+  // Al volver a la app, el tiempo real pudo perderse cosas (móvil dormido, sin red): recargar.
+  useEffect(() => {
+    if (!circleId) return;
+    let last = AppState.currentState;
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && last !== 'active') reloadCircle().catch(() => {});
+      last = s;
+    });
+    return () => sub.remove();
+  }, [circleId, reloadCircle]);
+
+  // Avisos críticos (SOS, accidente, no llegó) de TODOS mis círculos, no solo del que estoy viendo.
+  useEffect(() => {
+    if (!userId || circles.length < 2) return;
+    const others = circles.filter((c) => c.id !== circleId);
+    const ch = supabase.channel(`critical-${userId}`);
+    for (const c of others) {
+      ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'events', filter: `circle_id=eq.${c.id}` }, (payload) => {
+        const e = payload.new as RadarEvent;
+        if (e.user_id === userId || !isCritical(e.type)) return;
+        supabase
+          .from('profiles')
+          .select('name')
+          .eq('id', e.user_id)
+          .maybeSingle()
+          .then(({ data }) => {
+            const who = `${(data as { name?: string } | null)?.name ?? 'Alguien'} (${c.name})`;
+            setAlert({ id: e.id, event: e, who });
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+            if (AppState.currentState !== 'active') {
+              const d = describeEvent(e, who);
+              localNotify(`${d.icon} ${d.title}`, e.message ?? 'Abre Nexlora Radar', true);
+            }
+          });
+      });
+    }
+    ch.subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, circles, circleId]);
 
   // ---------- Novedades (chat sin leer y actividad nueva) ----------
   const chatKey = `radar.chatSeen.${circleId}`;

@@ -4,7 +4,8 @@ import * as SMS from 'expo-sms';
 import { Linking, Platform } from 'react-native';
 import { clearBubble } from './bubble';
 import { supabase } from './supabase';
-import { currentPosition, reportLocation } from './tracking';
+import { insertOrQueue } from './outbox';
+import { cachedCircleIds, currentPosition, reportLocation } from './tracking';
 
 const CONTACTS_KEY = 'radar.emergencyContacts';
 
@@ -77,17 +78,25 @@ export async function sendEmergency(
   userId: string,
   kind: AlertKind,
   opts: { message?: string } = {},
-): Promise<{ ok: boolean; lat?: number; lng?: number; error?: string }> {
+): Promise<{ ok: boolean; queued?: boolean; lat?: number; lng?: number; error?: string }> {
+  let lat: number | undefined;
+  let lng: number | undefined;
   try {
-    await clearBubble(userId, { silent: true });
+    await clearBubble(userId, { silent: true }).catch(() => {});
     const pos = await currentPosition();
-    if (pos) await reportLocation(pos, { force: true });
-    const { data: mem } = await supabase.from('circle_members').select('circle_id').eq('user_id', userId);
-    const circleIds = (mem ?? []).map((m: { circle_id: string }) => m.circle_id);
-    if (!circleIds.length) return { ok: false, error: 'No estás en ningún círculo.' };
-    const lat = pos?.coords.latitude;
-    const lng = pos?.coords.longitude;
-    const { error } = await supabase.from('events').insert(
+    lat = pos?.coords.latitude;
+    lng = pos?.coords.longitude;
+    if (pos) await reportLocation(pos, { force: true }).catch(() => {});
+    // Sin señal la consulta falla: entonces usamos los círculos guardados en el móvil.
+    const { data: mem, error: memErr } = await supabase.from('circle_members').select('circle_id').eq('user_id', userId);
+    const circleIds = memErr ? await cachedCircleIds() : (mem ?? []).map((m: { circle_id: string }) => m.circle_id);
+    if (!circleIds.length) {
+      return memErr
+        ? { ok: false, lat, lng, error: 'Sin conexión. Llama a emergencias o avisa por SMS.' }
+        : { ok: false, lat, lng, error: 'No estás en ningún círculo.' };
+    }
+    const r = await insertOrQueue(
+      'events',
       circleIds.map((circle_id) => ({
         circle_id,
         user_id: userId,
@@ -97,10 +106,19 @@ export async function sendEmergency(
         message: opts.message ?? null,
       })),
     );
-    if (error) return { ok: false, error: error.message };
-    return { ok: true, lat, lng };
+    if (r.status === 'sent') return { ok: true, lat, lng };
+    if (r.status === 'queued') {
+      return {
+        ok: false,
+        queued: true,
+        lat,
+        lng,
+        error: 'Sin conexión: el aviso se enviará solo en cuanto vuelva la señal. Mientras tanto, llama o manda un SMS.',
+      };
+    }
+    return { ok: false, lat, lng, error: (r.error as { message?: string })?.message ?? 'Error al enviar' };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    return { ok: false, lat, lng, error: (e as Error).message };
   }
 }
 

@@ -57,4 +57,10 @@ $P -c "select trim_old_data()"
 ok "limpieza diaria borra historial de >30 días" "$($P -c "select count(*) from location_history where user_id='$A'")" "1"
 has "la app no puede llamar a trim_old_data" "$(as $A "select trim_old_data();")" "permission denied"
 ok "tarea diaria programada" "$($P -c "select count(*) from cron.job where jobname='radar-trim'")" "1"
+echo "== envíos con retraso (sin conexión)"
+CID2=$(as $A "select id from create_circle('Prueba');")
+ok "aviso guardado sin red hace 2 h se acepta" "$(as $A "insert into events(circle_id,user_id,type,created_at) values ('$CID2','$A','arrive',now()-interval '2 hours') returning 'ok';")" "ok"
+has "aviso con fecha de hace 3 días se rechaza" "$(as $A "insert into events(circle_id,user_id,type,created_at) values ('$CID2','$A','arrive',now()-interval '3 days');")" "row-level security"
+has "aviso con fecha futura se rechaza" "$(as $A "insert into events(circle_id,user_id,type,created_at) values ('$CID2','$A','sos',now()+interval '1 day');")" "row-level security"
+ok "punto de historial de hace 1 h se acepta" "$(as $A "insert into location_history(user_id,lat,lng,recorded_at) values ('$A',1,1,now()-interval '1 hour') returning 'ok';")" "ok"
 exit $fail

@@ -87,7 +87,11 @@ function EmergencySection({ userId, name, demo }: { userId?: string; name: strin
           setBusy(true);
           const r = await sendEmergency(userId, 'sos', { message: 'SOS silencioso: no le llames si puede ser peligroso; escríbele.' });
           setBusy(false);
-          if (!r.ok) return Alert.alert('No se pudo enviar', r.error ?? '');
+          if (!r.ok)
+            return Alert.alert(r.queued ? 'Sin conexión' : 'No se pudo enviar', r.error ?? '', [
+              { text: 'OK' },
+              { text: 'SMS a contactos', onPress: () => smsContacts(emergencyText('sos', name, r.lat, r.lng)) },
+            ]);
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
           Alert.alert('Enviado', 'Tu círculo ya lo sabe.', [
             { text: 'OK' },

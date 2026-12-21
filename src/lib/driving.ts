@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 import { suspectCrash } from './crash';
 import { getBubble, snapToBubble } from './bubble';
 import { distanceMeters } from './geo';
-import { supabase } from './supabase';
+import { insertOrQueue } from './outbox';
 import type { Place } from './types';
 
 const KEY = 'radar.trip';
@@ -208,10 +208,11 @@ async function finishTrip(userId: string, s: TripState, ctx: { places: Place[]; 
     const b = snapToBubble(end.lat, end.lng, bubble.radius);
     Object.assign(row, { start_lat: a.lat, start_lng: a.lng, end_lat: b.lat, end_lng: b.lng, start_place: null, end_place: null, path: [] });
   }
-  await supabase.from('trips').insert(row);
+  await insertOrQueue('trips', [row as unknown as Record<string, unknown>]);
   const limit = await getSpeedLimitKmh();
   if (s.topSpeed * 3.6 > limit + 10 && ctx.circleIds.length) {
-    await supabase.from('events').insert(
+    await insertOrQueue(
+      'events',
       ctx.circleIds.map((circle_id) => ({
         circle_id,
         user_id: userId,

@@ -8,6 +8,7 @@ import { BottomSheet, type SheetLevel } from '@/components/BottomSheet';
 import { RadarMap, type MapPerson, type RadarMapHandle } from '@/components/RadarMap';
 import { Avatar, Battery, Button } from '@/components/ui';
 import { initials } from '@/lib/geo';
+import { insertOrQueue } from '@/lib/outbox';
 import { cameraReady, requestCheckin } from '@/lib/camera';
 import { callEmergency, emergencyNumber, emergencyText, sendEmergency, smsContacts } from '@/lib/emergency';
 import { activeSos, detailLine, isStale, placeAt, statusLine, whereLine } from '@/lib/status';
@@ -156,14 +157,17 @@ export default function MapScreen() {
     }
     const pos = await currentPosition();
     if (pos) await reportLocation(pos, { force: true });
-    const { error } = await supabase.from('events').insert({
-      circle_id: circle.id,
-      user_id: userId,
-      type: 'checkin',
-      lat: pos?.coords.latitude ?? null,
-      lng: pos?.coords.longitude ?? null,
-    });
-    if (error) Alert.alert('No se pudo enviar', errorMessage(error));
+    const r = await insertOrQueue('events', [
+      {
+        circle_id: circle.id,
+        user_id: userId,
+        type: 'checkin',
+        lat: pos?.coords.latitude ?? null,
+        lng: pos?.coords.longitude ?? null,
+      },
+    ]);
+    if (r.status === 'error') Alert.alert('No se pudo enviar', errorMessage(r.error));
+    else if (r.status === 'queued') Alert.alert('Sin conexión', 'Lo enviaremos solo en cuanto vuelva la señal.');
     else Alert.alert('Enviado ✅', `Tu círculo "${circle.name}" sabe que estás bien.`);
   }
 
@@ -563,7 +567,10 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
     try {
       // El SOS va a TODOS tus círculos y rompe la burbuja si la había.
       const r = await sendEmergency(session.user.id, 'sos');
-      if (!r.ok) throw new Error(r.error);
+      if (!r.ok) {
+        setSent({ lat: r.lat, lng: r.lng }); // para que el SMS lleve la ubicación aunque no haya internet
+        throw new Error(r.error);
+      }
       setSent({ lat: r.lat, lng: r.lng });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       setState('sent');
@@ -618,6 +625,15 @@ function SosModal({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Text style={{ color: '#fff', fontSize: 22, fontFamily: font.extrabold, textAlign: 'center' }}>No se pudo enviar el SOS</Text>
             <Text style={{ color: '#fff', textAlign: 'center' }}>{err}</Text>
             <Button title={`📞 Llamar al ${num}`} variant="secondary" onPress={callEmergency} />
+            <Button
+              title="💬 Avisar por SMS a mis contactos"
+              variant="secondary"
+              onPress={async () => {
+                const r = await smsContacts(emergencyText('sos', me?.name ?? 'Yo', sent?.lat, sent?.lng));
+                if (r === 'no_contacts') Alert.alert('Sin contactos', 'Añádelos en la pestaña Seguridad → Contactos de emergencia.');
+                if (r === 'unavailable') Alert.alert('No disponible', 'Este dispositivo no puede enviar SMS.');
+              }}
+            />
             <Button title="Reintentar" variant="secondary" onPress={send} />
             <Button title="Cerrar" variant="ghost" color="#fff" style={{ borderWidth: 2, borderColor: '#fff' }} onPress={onClose} />
           </>
