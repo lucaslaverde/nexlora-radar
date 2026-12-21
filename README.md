@@ -60,7 +60,19 @@ Lo que los usuarios llevan años pidiéndole a Life360 (y que su propio CEO admi
 - **Modo ahorro de batería** (su queja nº1): el GPS se consulta menos cuando estás quieto.
 - Y ya les ganamos de base en: **varios círculos**, **amigos** (no solo familia) y **versión web**.
 
-**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v3.sql`, `supabase/v4.sql` y `supabase/v5.sql` (arreglos de seguridad).
+## v5: más privada, sin conexión y con lo que faltaba (diciembre 2026)
+
+- **Pausa por círculo:** deja de compartir con «Amigos» y sigue con «Familia». Ese círculo tampoco recibe tus llegadas (el SOS sí).
+- **Enlace temporal:** comparte tu ubicación 1, 4 u 8 horas con alguien sin la app (taxi, cita). Solo ve tu nombre y tu punto; caduca solo y lo puedes cortar.
+- **Foto de perfil** en el mapa y en las listas.
+- **Sin señal no se pierde nada:** SOS, llegadas, salidas, «Estoy bien» y el recorrido se guardan en el móvil y se envían al volver la cobertura. Si el SOS no sale, la app ofrece SMS con tu ubicación.
+- **Avisos críticos de todos tus círculos**, y tocar una notificación te lleva a la persona.
+- **Recuperar contraseña** desde el inicio de sesión.
+- **Seguridad:** el check-in de cámara avisa solo a la persona (antes a todo el círculo), los trayectos se ocultan en pausa y en burbuja, los códigos de invitación caducan a los 7 días y no se pueden adivinar a la fuerza, y si quien creó el círculo borra su cuenta el círculo ya no desaparece para los demás.
+
+**Base de datos:** ejecuta en el SQL Editor, en orden: `supabase/schema.sql`, `supabase/v2.sql`, `supabase/v3.sql`, `supabase/v4.sql`, `supabase/v5.sql`, `supabase/v6.sql` (privacidad y seguridad) y `supabase/v7.sql` (pausa por círculo, enlace temporal y foto de perfil). Todos se pueden repetir sin romper nada.
+
+**Pruebas:** `npm test` (funciones puras) y, para la base de datos, con un Postgres local (nunca contra Supabase): `PGHOST=/tmp/pgtest bash supabase/tests/load_local.sh` y luego `bash supabase/tests/v5_check.sh`, `v6_check.sh` y `v7_check.sh`.
 
 ## Demo web
 
