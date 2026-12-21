@@ -3,7 +3,10 @@
 // Solo se encolan fallos de RED: si el servidor rechaza algo (permisos, datos no válidos)
 // reintentarlo no serviría de nada.
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isNetworkError } from './netError';
 import { supabase } from './supabase';
+
+export { isNetworkError };
 
 const KEY = 'radar.outbox';
 const MAX_ITEMS = 300;
@@ -12,24 +15,6 @@ const MAX_AGE_MS = 24 * 3600 * 1000;
 
 type Table = 'events' | 'location_history' | 'trips';
 type Item = { table: Table; rows: Record<string, unknown>[]; at: number };
-
-/** ¿El error es de red (sin señal, servidor inalcanzable) y no un rechazo del servidor? */
-export function isNetworkError(err: unknown): boolean {
-  if (!err) return false;
-  const e = err as { code?: string; message?: string; status?: number };
-  if (e.code && e.code !== '' && !/^PGRST00/.test(e.code)) return false; // código de Postgres/PostgREST = rechazo real
-  const m = String(e.message ?? err).toLowerCase();
-  return (
-    m.includes('network') ||
-    m.includes('failed to fetch') ||
-    m.includes('fetch failed') ||
-    m.includes('timeout') ||
-    m.includes('timed out') ||
-    m.includes('load failed') ||
-    m.includes('internet') ||
-    e.status === 0
-  );
-}
 
 async function read(): Promise<Item[]> {
   try {
@@ -71,7 +56,18 @@ export async function insertOrQueue(
     error = e;
   }
   if (!error) return { status: 'sent' };
-  if (!isNetworkError(error)) return { status: 'error', error };
+  if (!isNetworkError(error)) {
+    // Un rechazo en una sola fila (p. ej. un círculo del que acabas de salir) no debe frenar al resto.
+    if (stamped.length > 1) {
+      let any = false;
+      for (const row of stamped) {
+        const r = await supabase.from(table).insert(row).then((x) => x, (e) => ({ error: e }));
+        if (!r.error) any = true;
+      }
+      if (any) return { status: 'sent' };
+    }
+    return { status: 'error', error };
+  }
   const items = await read();
   items.push({ table, rows: stamped, at: Date.now() });
   await write(items);
@@ -104,7 +100,11 @@ export async function flushOutbox(): Promise<number> {
         left.push(...items.slice(i)); // sigue sin red: lo demás espera
         break;
       }
-      // Rechazo del servidor (p. ej. ya no estás en ese círculo): se descarta.
+      // Rechazo del servidor (p. ej. ya no estás en UNO de los círculos): se prueba fila a fila
+      // para que el aviso llegue al resto; lo que siga rechazado se descarta.
+      if (it.rows.length > 1) {
+        for (const row of it.rows) await supabase.from(it.table).insert(row).then(() => {}, () => {});
+      }
     }
     await write(left);
   } finally {

@@ -20,7 +20,7 @@ export type Circle = {
   invite_code: string;
   /** Hasta cuándo sirve el código (null = sin caducidad, círculos antiguos). */
   invite_expires_at?: string | null;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
 };
 

@@ -47,7 +47,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "tunnel": "expo start --tunnel"
+    "tunnel": "expo start --tunnel",
+    "test": "node --experimental-strip-types --test tests/pure.test.ts"
   },
   "private": true
 }

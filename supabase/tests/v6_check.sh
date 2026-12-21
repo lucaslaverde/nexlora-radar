@@ -48,6 +48,12 @@ as $A "delete from circle_members where circle_id='$CID' and user_id='$A';" >/de
 ok "al salir el único admin, B (más antiguo) pasa a admin" "$($P -c "select role from circle_members where circle_id='$CID' and user_id='$B'")" "admin"
 as $B "select remove_member('$CID','$D');" >/dev/null; as $B "delete from circle_members where circle_id='$CID' and user_id='$B';" >/dev/null
 ok "círculo vacío se borra" "$($P -c "select count(*) from circles where id='$CID'")" "0"
+echo "== borrar la cuenta de quien creó el círculo"
+CID3=$(as $A "select id from create_circle('Casa');"); as $B "select id from join_circle('$($P -c "select invite_code from circles where id='$CID3'")');" >/dev/null
+$P -c "delete from auth.users where id='$A'"
+ok "el círculo sigue para los demás" "$($P -c "select count(*) from circles where id='$CID3'")" "1"
+ok "y B pasa a administrador" "$($P -c "select role from circle_members where circle_id='$CID3' and user_id='$B'")" "admin"
+$P -c "insert into auth.users(id,email) values ('$A','ana@x.co') on conflict do nothing"
 echo "== validaciones"
 has "color con CSS inyectado" "$(as $A "update profiles set color='red;background:url(x)' where id='$A';")" "profiles_color_hex"
 has "coordenadas imposibles" "$(as $A "insert into locations(user_id,lat,lng) values ('$A',999,0);")" "locations_coords"

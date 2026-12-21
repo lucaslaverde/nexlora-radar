@@ -13,7 +13,8 @@
 --     límite de intentos fallidos para que no se puedan adivinar.
 --  4. Unirse dos veces ya no repite el aviso "se unió".
 --  5. Si el último administrador sale, otro miembro pasa a serlo; el admin
---     puede nombrar a otros administradores.
+--     puede nombrar a otros administradores. Si quien creó el círculo borra
+--     su cuenta, el círculo ya no desaparece para los demás.
 --  6. La app solo puede crear los tipos de aviso que le tocan (no puede
 --     fingir un "no llegó" o un "se unió").
 --  7. Validaciones: colores, coordenadas, reacciones.
@@ -136,6 +137,14 @@ end $$;
 revoke execute on function public.new_invite_code() from public, anon, authenticated;
 
 -- ---------- 4/5. Administradores --------------------------------------
+-- Antes, si quien CREÓ el círculo borraba su cuenta, se borraba el círculo
+-- entero (lugares, chat y avisos) para toda la familia. Ahora el círculo sigue
+-- y otro miembro pasa a ser administrador.
+alter table public.circles alter column created_by drop not null;
+alter table public.circles drop constraint if exists circles_created_by_fkey;
+alter table public.circles add constraint circles_created_by_fkey
+  foreign key (created_by) references auth.users(id) on delete set null;
+
 -- Si un círculo se queda sin administrador, el miembro más antiguo pasa a serlo.
 -- Si se queda vacío, se borra (con sus lugares y avisos).
 create or replace function public.fix_circle_admin()
