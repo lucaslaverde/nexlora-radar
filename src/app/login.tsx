@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Field, styles } from '@/components/ui';
+import { RESET_PASSWORD_URL } from '@/config';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors, font } from '@/lib/theme';
@@ -24,7 +25,7 @@ export default function Login() {
     setInfo(null);
     const mail = email.trim().toLowerCase();
     if (!mail.includes('@')) return setError('Escribe un correo válido.');
-    if (password.length < 6) return setError('La contraseña debe tener al menos 6 caracteres.');
+    if (password.length < (mode === 'up' ? 8 : 6)) return setError(mode === 'up' ? 'La contraseña debe tener al menos 8 caracteres.' : 'La contraseña debe tener al menos 6 caracteres.');
     if (mode === 'up' && name.trim().length < 2) return setError('Escribe tu nombre (así te verá tu círculo).');
     setLoading(true);
     try {
@@ -48,6 +49,20 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function forgot() {
+    setError(null);
+    setInfo(null);
+    const mail = email.trim().toLowerCase();
+    if (!mail.includes('@')) return setError('Escribe arriba tu correo y vuelve a tocar «¿Olvidaste tu contraseña?».');
+    setLoading(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(mail, { redirectTo: RESET_PASSWORD_URL });
+    setLoading(false);
+    // Mismo mensaje exista o no la cuenta, para no revelar qué correos están registrados.
+    if (error && !/rate|seconds/i.test(error.message)) return setError(errorMessage(error));
+    if (error) return setError('Espera un minuto antes de pedir otro correo.');
+    setInfo('Si hay una cuenta con ese correo, te llegará un enlace para poner una contraseña nueva.');
   }
 
   return (
@@ -88,7 +103,7 @@ export default function Login() {
               label="Contraseña"
               value={password}
               onChangeText={setPassword}
-              placeholder="Mínimo 6 caracteres"
+              placeholder={mode === 'up' ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
               secureTextEntry
               autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
               onSubmitEditing={submit}
@@ -96,6 +111,11 @@ export default function Login() {
             {error ? <Text style={{ color: colors.danger, fontFamily: font.semibold }}>{error}</Text> : null}
             {info ? <Text style={{ color: colors.success, fontFamily: font.semibold }}>{info}</Text> : null}
             <Button title={mode === 'in' ? 'Entrar' : 'Crear cuenta'} onPress={submit} loading={loading} />
+            {mode === 'in' ? (
+              <Pressable onPress={forgot} hitSlop={8} style={{ alignItems: 'center' }} accessibilityRole="button">
+                <Text style={{ color: colors.primary, fontFamily: font.semibold }}>¿Olvidaste tu contraseña?</Text>
+              </Pressable>
+            ) : null}
           </Card>
 
           <Pressable onPress={() => { setMode(mode === 'in' ? 'up' : 'in'); setError(null); }} style={{ alignItems: 'center', padding: 8 }}>

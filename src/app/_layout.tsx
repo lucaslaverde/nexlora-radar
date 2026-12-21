@@ -39,6 +39,7 @@ export default function RootLayout() {
           <Stack.Screen name="bienvenida" options={{ gestureEnabled: false }} />
           <Stack.Screen name="terminos" options={{ presentation: 'modal' }} />
           <Stack.Screen name="ver" />
+          <Stack.Screen name="nueva-clave" />
           <Stack.Screen name="lugares" options={{ headerShown: true, title: 'Lugares', ...headerOpts }} />
           <Stack.Screen name="actividad" options={{ headerShown: true, title: 'Actividad', ...headerOpts }} />
           <Stack.Screen name="ajustes" options={{ headerShown: true, title: 'Ajustes', ...headerOpts }} />
