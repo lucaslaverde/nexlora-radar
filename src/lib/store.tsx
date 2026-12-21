@@ -174,6 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const profilesRef = useRef(profiles);
   profilesRef.current = profiles;
   const memberIdsRef = useRef<Set<string>>(new Set());
+  const pausedHereRef = useRef<Set<string>>(new Set());
 
   // ---------- Sesión ----------
   useEffect(() => {
@@ -263,6 +264,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const memList = (mem ?? []) as Member[];
     const ids = memList.map((m) => m.user_id);
     memberIdsRef.current = new Set(ids);
+    // Quien pausó su ubicación solo para ESTE círculo no sale en este mapa
+    // (aunque la base de datos me la deje ver por otro círculo en común).
+    pausedHereRef.current = new Set(memList.filter((m) => m.sharing === false && m.user_id !== userId).map((m) => m.user_id));
     const [{ data: prof }, { data: locs }] = ids.length
       ? await Promise.all([
           supabase.from('profiles').select('*').in('id', ids),
@@ -272,7 +276,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const pmap: Record<string, Profile> = {};
     for (const p of (prof ?? []) as Profile[]) pmap[p.id] = p;
     const lmap: Record<string, Loc> = {};
-    for (const l of (locs ?? []) as Loc[]) lmap[l.user_id] = l;
+    for (const l of (locs ?? []) as Loc[]) if (!pausedHereRef.current.has(l.user_id)) lmap[l.user_id] = l;
     setProfiles(pmap);
     setMembers(
       memList
@@ -374,7 +378,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .channel(`circle-${circleId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'locations' }, (payload) => {
         const row = (payload.new ?? payload.old) as Loc;
-        if (!row?.user_id || !memberIdsRef.current.has(row.user_id)) return;
+        if (!row?.user_id || !memberIdsRef.current.has(row.user_id) || pausedHereRef.current.has(row.user_id)) return;
         setLocations((cur) => {
           if (payload.eventType === 'DELETE') {
             const { [row.user_id]: _gone, ...rest } = cur;

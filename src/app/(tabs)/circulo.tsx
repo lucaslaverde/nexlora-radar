@@ -3,7 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import React from 'react';
-import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, SectionTitle, styles } from '@/components/ui';
 import { demoNotice } from '@/lib/demo';
@@ -16,6 +16,8 @@ export default function CircleScreen() {
   const { circle, members, session, reloadCircles, reloadCircle, demo } = useApp();
   const userId = session?.user.id;
   const amAdmin = members.some((m) => m.user_id === userId && m.role === 'admin');
+  const myMembership = members.find((m) => m.user_id === userId);
+  const sharingHere = myMembership?.sharing !== false;
   if (!circle) return null;
   const expiresAt = circle.invite_expires_at ? new Date(circle.invite_expires_at) : null;
   const expired = !!expiresAt && expiresAt.getTime() < Date.now();
@@ -71,6 +73,14 @@ export default function CircleScreen() {
         },
       },
     ]);
+  }
+
+  async function toggleSharingHere(on: boolean) {
+    if (demo) return demoNotice('Pausar solo en este círculo');
+    const { error } = await supabase.rpc('set_circle_sharing', { c: circle!.id, on_off: on });
+    if (error) return Alert.alert('Error', errorMessage(error));
+    await invalidatePlacesCache();
+    reloadCircle();
   }
 
   function leave() {
@@ -171,7 +181,7 @@ export default function CircleScreen() {
                 </Text>
                 <Text style={{ color: colors.muted, fontSize: 13 }}>
                   {m.role === 'admin' ? 'Administrador' : 'Miembro'}
-                  {m.profile.sharing ? '' : ' · ubicación en pausa'}
+                  {!m.profile.sharing ? ' · ubicación en pausa' : m.sharing === false ? ' · en pausa en este círculo' : ''}
                 </Text>
               </Pressable>
               {amAdmin && m.user_id !== userId ? (
@@ -187,6 +197,19 @@ export default function CircleScreen() {
               ) : null}
             </View>
           ))}
+        </Card>
+
+        <SectionTitle>Mi ubicación en este círculo</SectionTitle>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: font.bold, color: colors.text, fontSize: 16 }}>Compartir con «{circle.name}»</Text>
+            <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>
+              {sharingHere
+                ? 'Este círculo ve dónde estás. Puedes pausarlo solo aquí y seguir compartiendo con tus otros círculos.'
+                : 'En pausa solo aquí: este círculo no ve tu ubicación ni tus llegadas. El SOS les sigue llegando.'}
+            </Text>
+          </View>
+          <Switch value={sharingHere} onValueChange={toggleSharingHere} accessibilityLabel={`Compartir mi ubicación con ${circle.name}`} />
         </Card>
 
         <SectionTitle>Más</SectionTitle>

@@ -27,14 +27,17 @@ function base64ToBytes(b64: string): Uint8Array {
 
 export type PickResult = { ok: true; url: string } | { ok: false; reason: 'cancelled' | 'denied' | 'error'; message?: string };
 
-export async function pickAndUploadPhoto(userId: string): Promise<PickResult> {
+/** Elige una foto y la sube a la carpeta del usuario. bucket 'avatars' = foto de perfil (cuadrada, recortable). */
+export async function pickAndUploadPhoto(userId: string, bucket: 'chat' | 'avatars' = 'chat'): Promise<PickResult> {
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) return { ok: false, reason: 'denied' };
+  const avatar = bucket === 'avatars';
   const res = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    quality: 0.6,
+    quality: avatar ? 0.5 : 0.6,
     base64: true,
-    allowsEditing: false,
+    allowsEditing: avatar,
+    aspect: avatar ? [1, 1] : undefined,
   });
   if (res.canceled || !res.assets?.length) return { ok: false, reason: 'cancelled' };
   const asset = res.assets[0];
@@ -43,9 +46,10 @@ export async function pickAndUploadPhoto(userId: string): Promise<PickResult> {
     if (!b64) return { ok: false, reason: 'error', message: 'No se pudo leer la imagen.' };
     const bytes = base64ToBytes(b64);
     const path = `${userId}/${Crypto.randomUUID()}.jpg`;
-    const { error } = await supabase.storage.from('chat').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+    if (bytes.length > (avatar ? 2 : 8) * 1024 * 1024) return { ok: false, reason: 'error', message: 'La foto es demasiado grande.' };
+    const { error } = await supabase.storage.from(bucket).upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
     if (error) return { ok: false, reason: 'error', message: error.message };
-    const { data } = supabase.storage.from('chat').getPublicUrl(path);
+    const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return { ok: true, url: data.publicUrl };
   } catch (e) {
     return { ok: false, reason: 'error', message: (e as Error).message };

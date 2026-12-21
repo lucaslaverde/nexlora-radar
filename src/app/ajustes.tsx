@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
+import { pickAndUploadPhoto } from '@/lib/chatPhotos';
 import { registerForPush, type PushStatus } from '@/lib/notifications';
 import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
@@ -18,6 +19,7 @@ export default function Settings() {
   const [perm, setPerm] = useState<PermissionStatus | null>(null);
   const [push, setPush] = useState<PushStatus | null>(null);
   const [savingName, setSavingName] = useState(false);
+  const [busyPhoto, setBusyPhoto] = useState(false);
   const userId = session?.user.id;
 
   useFocusEffect(
@@ -40,6 +42,37 @@ export default function Settings() {
     await supabase.from('profiles').update({ name: n }).eq('id', userId!);
     await reloadMe();
     setSavingName(false);
+  }
+
+  async function changePhoto() {
+    if (demo) return demoNotice('Poner foto de perfil');
+    const opts: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [
+      {
+        text: 'Elegir foto',
+        onPress: async () => {
+          setBusyPhoto(true);
+          const r = await pickAndUploadPhoto(userId!, 'avatars');
+          if (r.ok) {
+            const { error } = await supabase.from('profiles').update({ avatar_url: r.url }).eq('id', userId!);
+            if (error) Alert.alert('No se pudo guardar', errorMessage(error));
+            await reloadMe();
+          } else if (r.reason === 'denied') Alert.alert('Sin permiso', 'Permite el acceso a tus fotos en los ajustes del móvil.');
+          else if (r.reason === 'error') Alert.alert('No se pudo subir', r.message ?? '');
+          setBusyPhoto(false);
+        },
+      },
+    ];
+    if (me?.avatar_url)
+      opts.push({
+        text: 'Quitar foto',
+        style: 'destructive',
+        onPress: async () => {
+          await supabase.from('profiles').update({ avatar_url: null }).eq('id', userId!);
+          reloadMe();
+        },
+      });
+    opts.push({ text: 'Cancelar', style: 'cancel' });
+    Alert.alert('Foto de perfil', 'Tu círculo la verá en el mapa y en la lista.', opts);
   }
 
   async function pickColor(c: string) {
@@ -99,7 +132,12 @@ export default function Settings() {
         <SectionTitle>Tu perfil</SectionTitle>
         <Card style={{ gap: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <Avatar name={me.name} color={me.color} size={56} photo={me.avatar_url} />
+            <Pressable onPress={changePhoto} accessibilityRole="button" accessibilityLabel="Cambiar foto de perfil">
+              <Avatar name={me.name} color={me.color} size={56} photo={me.avatar_url} />
+              <View style={{ position: 'absolute', right: -2, bottom: -2, backgroundColor: colors.primary, borderRadius: 11, width: 22, height: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }}>
+                <Text style={{ color: '#fff', fontSize: 11 }}>{busyPhoto ? '…' : '📷'}</Text>
+              </View>
+            </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={{ fontSize: 18, fontFamily: font.extrabold, color: colors.text }}>{me.name}</Text>
               <Text style={{ color: colors.muted }}>{session?.user.email}</Text>

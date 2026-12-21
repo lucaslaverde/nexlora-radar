@@ -29,6 +29,8 @@ export type Member = {
   user_id: string;
   role: 'admin' | 'member';
   joined_at: string;
+  /** false = esta persona pausó su ubicación SOLO para este círculo. */
+  sharing?: boolean;
 };
 
 export type Loc = {

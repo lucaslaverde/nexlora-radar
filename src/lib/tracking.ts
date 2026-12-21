@@ -74,7 +74,8 @@ async function readJSON<T>(key: string, fallback: T): Promise<T> {
   }
 }
 
-type PlacesCache = { at: number; circleIds: string[]; places: Place[] };
+/** circleIds: todos mis círculos (para el SOS). sharedIds: en los que NO he pausado mi ubicación. */
+type PlacesCache = { at: number; circleIds: string[]; sharedIds?: string[]; places: Place[] };
 
 /** Llamar cuando cambian los lugares o los círculos para que el geofence los recargue. */
 export async function invalidatePlacesCache() {
@@ -86,16 +87,22 @@ async function getPlaces(userId: string): Promise<PlacesCache> {
   if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached;
   // Copia de seguridad que NO se borra al invalidar: sirve sin conexión.
   const backup = () => readJSON<PlacesCache>(K.lastCircles, { at: 0, circleIds: [], places: [] });
-  const { data: mem, error: memErr } = await supabase.from('circle_members').select('circle_id').eq('user_id', userId);
-  if (memErr) return cached ?? (await backup());
-  const circleIds = (mem ?? []).map((m: { circle_id: string }) => m.circle_id);
+  type Row = { circle_id: string; sharing?: boolean };
+  let res = await supabase.from('circle_members').select('circle_id,sharing').eq('user_id', userId);
+  // Base de datos sin v7 todavía (no existe la columna): seguir como antes.
+  if (res.error && /sharing/.test(res.error.message ?? '')) res = await supabase.from('circle_members').select('circle_id').eq('user_id', userId) as typeof res;
+  if (res.error) return cached ?? (await backup());
+  const rows = (res.data ?? []) as Row[];
+  const circleIds = rows.map((m) => m.circle_id);
+  const sharedIds = rows.filter((m) => m.sharing !== false).map((m) => m.circle_id);
   let places: Place[] = [];
   if (circleIds.length) {
     const { data, error } = await supabase.from('places').select('*').in('circle_id', circleIds);
     if (error) return cached ?? (await backup());
-    places = (data ?? []) as Place[];
+    // Solo los lugares de los círculos con los que comparto: en los pausados no se avisa de llegadas.
+    places = ((data ?? []) as Place[]).filter((pl) => sharedIds.includes(pl.circle_id));
   }
-  const fresh = { at: Date.now(), circleIds, places };
+  const fresh = { at: Date.now(), circleIds, sharedIds, places };
   await AsyncStorage.setItem(K.placesCache, JSON.stringify(fresh));
   await AsyncStorage.setItem(K.lastCircles, JSON.stringify(fresh));
   return fresh;
@@ -121,7 +128,9 @@ export async function reportLocation(loc: Location.LocationObject, opts: { force
     await checkCrashTimeout().catch(() => {});
     flushOutbox().catch(() => {}); // si había avisos pendientes por falta de señal, se mandan ya
     const { latitude: exactLat, longitude: exactLng } = loc.coords;
-    const { circleIds, places } = await getPlaces(userId);
+    const cache = await getPlaces(userId);
+    const places = cache.places;
+    const circleIds = cache.sharedIds ?? cache.circleIds; // avisos normales: solo a los círculos con los que comparto
 
     // Conducción: se procesa con TODAS las lecturas (antes del ahorro de envíos).
     let driving = false;

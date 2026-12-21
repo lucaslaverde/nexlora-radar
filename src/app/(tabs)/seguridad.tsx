@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
 import { clearBubble, getBubble, startBubble, type Bubble } from '@/lib/bubble';
@@ -17,6 +17,7 @@ import {
 } from '@/lib/emergency';
 import { distanceMeters, formatDistance } from '@/lib/geo';
 import { useApp } from '@/lib/store';
+import { activeShareLinks, createShareLink, revokeShareLink, SHARE_HOURS, shareUrl, type ShareLink } from '@/lib/shareLinks';
 import { errorMessage, supabase } from '@/lib/supabase';
 import { colors, font } from '@/lib/theme';
 import { currentPosition, reportLocation } from '@/lib/tracking';
@@ -64,6 +65,7 @@ export default function SafetyScreen() {
         {!demo && userId ? (
           <>
             <BubbleSection userId={userId} />
+            <ShareLinkSection />
             <EtaSection userId={userId} />
             <NoShowSection userId={userId} />
           </>
@@ -199,6 +201,84 @@ function BubbleSection({ userId }: { userId: string }) {
             />
           </>
         )}
+      </Card>
+    </>
+  );
+}
+
+function ShareLinkSection() {
+  const [links, setLinks] = useState<ShareLink[]>([]);
+  const [hours, setHours] = useState<(typeof SHARE_HOURS)[number]>(1);
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(() => {
+    activeShareLinks().then(setLinks).catch(() => setLinks([]));
+  }, []);
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+  const until = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+  async function create() {
+    setBusy(true);
+    try {
+      const l = await createShareLink(hours);
+      refresh();
+      await Share.share({
+        message: `Puedes ver dónde estoy hasta las ${until(l.expires_at)} con este enlace (no hace falta instalar nada): ${shareUrl(l.token)}`,
+      });
+    } catch (e) {
+      Alert.alert('No se pudo crear el enlace', errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function cut(l: ShareLink) {
+    Alert.alert('Cortar enlace', 'Quien lo tenga dejará de ver tu ubicación al momento.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Cortar',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await revokeShareLink(l.token);
+          } catch (e) {
+            Alert.alert('Error', errorMessage(e));
+          }
+          refresh();
+        },
+      },
+    ]);
+  }
+
+  return (
+    <>
+      <SectionTitle>Compartir con un enlace</SectionTitle>
+      <Card style={{ gap: 12 }}>
+        <Text style={styles.p}>
+          Para alguien que no tiene la app (un taxi, una cita, quien te recoge). Verá solo tu nombre y tu punto en el mapa, hasta que caduque o
+          lo cortes. Si pausas tu ubicación, el enlace deja de mostrarla.
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          {SHARE_HOURS.map((h) => (
+            <Chip key={h} label={h === 1 ? '1 hora' : `${h} horas`} active={hours === h} onPress={() => setHours(h)} />
+          ))}
+        </View>
+        <Button title="🔗 Crear y compartir enlace" loading={busy} onPress={create} />
+        {links.map((l) => (
+          <View key={l.token} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={{ flex: 1, color: colors.text, fontFamily: font.semibold }}>
+              🔗 Activo hasta las {until(l.expires_at)}
+              {l.label ? <Text style={{ color: colors.muted, fontFamily: font.regular }}> · {l.label}</Text> : null}
+            </Text>
+            <Pressable onPress={() => Share.share({ message: shareUrl(l.token) })} hitSlop={8}>
+              <Text style={{ color: colors.primary, fontFamily: font.bold }}>Enviar</Text>
+            </Pressable>
+            <Pressable onPress={() => cut(l)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cortar enlace">
+              <Text style={{ color: colors.danger, fontFamily: font.bold }}>Cortar</Text>
+            </Pressable>
+          </View>
+        ))}
       </Card>
     </>
   );
