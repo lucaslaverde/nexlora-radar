@@ -55,3 +55,15 @@ export async function pickAndUploadPhoto(userId: string, bucket: 'chat' | 'avata
     return { ok: false, reason: 'error', message: (e as Error).message };
   }
 }
+
+/** Borra todas mis fotos (chat y perfil). Se usa al borrar la cuenta. */
+export async function deleteMyPhotos(userId: string) {
+  for (const bucket of ['chat', 'avatars'] as const) {
+    for (let page = 0; page < 20; page++) {
+      const { data, error } = await supabase.storage.from(bucket).list(userId, { limit: 100 });
+      if (error || !data?.length) break;
+      await supabase.storage.from(bucket).remove(data.map((f) => `${userId}/${f.name}`));
+      if (data.length < 100) break;
+    }
+  }
+}

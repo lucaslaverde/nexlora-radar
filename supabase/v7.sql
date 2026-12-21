@@ -8,6 +8,7 @@
 --  2. Enlace temporal: compartir tu ubicación 1, 4 u 8 horas con alguien
 --     que no tiene la app (un enlace que caduca solo y puedes cortar).
 --  3. Foto de perfil en el mapa.
+--  4. Al borrar la cuenta, la app puede borrar también tus fotos.
 -- =====================================================================
 
 create extension if not exists pgcrypto with schema extensions;
@@ -144,6 +145,10 @@ begin
     drop policy if exists avatars_delete on storage.objects;
     create policy avatars_delete on storage.objects for delete to authenticated
       using (bucket_id = 'avatars' and owner = auth.uid());
+    -- Ver la lista de MIS archivos (para poder borrarlos todos al borrar la cuenta).
+    drop policy if exists photos_list_own on storage.objects;
+    create policy photos_list_own on storage.objects for select to authenticated
+      using (bucket_id in ('chat', 'avatars') and owner = auth.uid());
   end if;
 end $$;
 

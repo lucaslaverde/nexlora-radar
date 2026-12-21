@@ -99,11 +99,19 @@ export default function MapScreen() {
   const fitPad = useMemo(() => ({ top: insets.top + 118, bottom: 0.49 }), [insets.top]);
 
   // Enfocar a una persona cuando se llega desde un aviso (?focus=id)
+  // Si venimos de otro círculo, sus ubicaciones aún se están cargando: se enfoca en cuanto llegan.
+  const pendingFocus = useRef<string | null>(null);
   useEffect(() => {
-    if (!params.focus) return;
-    const l = locations[params.focus];
-    if (l) setTimeout(() => map.current?.focus(l.lat, l.lng, 16), 300);
-  }, [params.focus, params.t]); // eslint-disable-line react-hooks/exhaustive-deps
+    pendingFocus.current = params.focus ?? null;
+  }, [params.focus, params.t]);
+  useEffect(() => {
+    const id = pendingFocus.current;
+    if (!id) return;
+    const l = locations[id];
+    if (!l) return;
+    pendingFocus.current = null;
+    setTimeout(() => map.current?.focus(l.lat, l.lng, 16), 300);
+  }, [locations, params.focus, params.t]);
 
   const myLoc = userId ? locations[userId] : undefined;
 

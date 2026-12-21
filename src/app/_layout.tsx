@@ -11,6 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlertBanner } from '@/components/AlertBanner';
 import { CameraCall } from '@/components/CameraCall';
 import { CrashGuard } from '@/components/CrashGuard';
+import { NotificationRouter } from '@/components/NotificationRouter';
 import { useAppFonts } from '@/lib/fonts';
 import { AppProvider } from '@/lib/store';
 import { colors, font } from '@/lib/theme';
@@ -47,6 +48,7 @@ export default function RootLayout() {
         <AlertBanner />
         <CrashGuard />
         <CameraCall />
+        <NotificationRouter />
       </AppProvider>
     </SafeAreaProvider>
   );

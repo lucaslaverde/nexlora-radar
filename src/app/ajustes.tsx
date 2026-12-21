@@ -5,8 +5,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button, Card, Field, SectionTitle, styles } from '@/components/ui';
-import { pickAndUploadPhoto } from '@/lib/chatPhotos';
-import { registerForPush, type PushStatus } from '@/lib/notifications';
+import { deleteMyPhotos, pickAndUploadPhoto } from '@/lib/chatPhotos';
+import { clearPushToken, registerForPush, type PushStatus } from '@/lib/notifications';
 import { demoNotice } from '@/lib/demo';
 import { useApp } from '@/lib/store';
 import { errorMessage, supabase } from '@/lib/supabase';
@@ -115,9 +115,12 @@ export default function Settings() {
           text: 'Borrar todo',
           style: 'destructive',
           onPress: async () => {
+            // Primero las fotos (chat y perfil): la base de datos no puede borrar archivos.
+            await deleteMyPhotos(userId!).catch(() => {});
+            await clearPushToken(userId!).catch(() => {});
             const { error } = await supabase.rpc('delete_my_account');
             if (error) return Alert.alert('Error', errorMessage(error));
-            await signOut();
+            await signOut().catch(() => {});
           },
         },
       ],

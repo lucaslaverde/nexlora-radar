@@ -75,6 +75,7 @@ export default function PersonScreen() {
     }
     const from = days[day];
     const to = new Date(from.getTime() + 24 * 3600 * 1000);
+    let alive = true; // si cambias de día rápido, que una respuesta vieja no pise la nueva
     supabase
       .from('location_history')
       .select('lat,lng,recorded_at')
@@ -83,7 +84,10 @@ export default function PersonScreen() {
       .lt('recorded_at', to.toISOString())
       .order('recorded_at', { ascending: false })
       .limit(1000)
-      .then(({ data }) => setHistory((data ?? []) as Point[]));
+      .then(({ data }) => alive && setHistory((data ?? []) as Point[]));
+    return () => {
+      alive = false;
+    };
   }, [id, demo, day, days]);
 
   // Persona en el mapa superior (ubicación actual en vivo).
