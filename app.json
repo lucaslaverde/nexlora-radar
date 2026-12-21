@@ -13,10 +13,39 @@
       "infoPlist": {
         "UIBackgroundModes": [
           "location",
-          "fetch",
           "remote-notification"
         ],
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Nexlora Radar usa la cámara solo durante un check-in de cámara que tú aceptas en ese momento, para que tu familia vea que estás bien.",
+        "NSMicrophoneUsageDescription": "Nexlora Radar usa el micrófono solo durante un check-in de cámara que tú aceptas en ese momento."
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "C617.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "35F9.1"
+            ]
+          },
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryDiskSpace",
+            "NSPrivacyAccessedAPITypeReasons": [
+              "E174.1"
+            ]
+          }
+        ]
       }
     },
     "android": {
@@ -65,11 +94,18 @@
           "motionPermission": "Nexlora Radar usa el movimiento del móvil mientras conduces para detectar posibles accidentes y avisar a tu familia."
         }
       ],
-      "@config-plugins/react-native-webrtc",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Nexlora Radar usa la cámara solo durante un check-in de cámara que tú aceptas en ese momento, para que tu familia vea que estás bien.",
+          "microphonePermission": "Nexlora Radar usa el micrófono solo durante un check-in de cámara que tú aceptas en ese momento."
+        }
+      ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Nexlora Radar accede a tus fotos para que puedas compartirlas en el chat del círculo."
+          "photosPermission": "Nexlora Radar accede a tus fotos para que puedas ponerte una foto de perfil o compartirlas en el chat del círculo.",
+          "cameraPermission": "Nexlora Radar usa la cámara solo cuando tú lo pides (foto de perfil o del chat)."
         }
       ]
     ],
