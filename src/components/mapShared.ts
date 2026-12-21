@@ -32,8 +32,8 @@ export type RadarMapHandle = { focus: (lat: number, lng: number, zoom?: number) 
 
 export const MAP_HTML = `<!doctype html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <style>
 html,body,#map{height:100%;margin:0;background:#EDEDF2;font-family:-apple-system,"Segoe UI",Roboto,sans-serif}
 .p{position:relative;width:60px;height:74px;transition:transform .15s ease}
@@ -95,6 +95,7 @@ var people={},acc={},places={},fitted=false,route=null,routeKey='',routeLine=nul
 // Encuadre: cuánto espacio dejar libre arriba (cabecera) y abajo (panel).
 // top/bottom en px, o fracción de la altura si es <=1. Cada pantalla lo ajusta.
 var fitPad={top:60,bottom:60};
+function hex(c){return /^#[0-9A-Fa-f]{3,8}$/.test(String(c))?c:'#6C4CF1'}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else if(window.parent!==window)window.parent.postMessage({radar:s},'*')}
 window.addEventListener('message',function(e){var m=e.data;if(!m||!m.radarCmd)return;if(m.radarCmd==='update')window.update(m.arg);else if(m.radarCmd==='fit')window.fitAll();else if(m.radarCmd==='focus')window.focusOn(m.arg[0],m.arg[1],m.arg[2]);});
@@ -105,7 +106,7 @@ function icon(p){
   var first=esc(p.name.split(' ')[0]);
   var inner=p.photo?'<img src="'+esc(p.photo)+'"/>':esc(p.initials);
   return L.divIcon({className:'',iconSize:[60,74],iconAnchor:[30,54],
-    html:'<div class="'+cls+'">'+pulse+'<div class="av" style="background:'+esc(p.color)+'">'+inner+'</div><div class="t"></div>'+badge+'<div class="nm">'+first+'</div></div>'});
+    html:'<div class="'+cls+'">'+pulse+'<div class="av" style="background:'+hex(p.color)+'">'+inner+'</div><div class="t"></div>'+badge+'<div class="nm">'+first+'</div></div>'});
 }
 window.update=function(d){
   if(d.fitPad){fitPad=d.fitPad;
@@ -147,7 +148,7 @@ window.update=function(d){
       if(d.route.stops&&d.route.stops.length){
         d.route.stops.forEach(function(s){
           route.push(L.marker([s.lat,s.lng],{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'',iconSize:[24,24],iconAnchor:[12,12],
-            html:'<div class="stp'+(s.home||s.saved?' h':'')+'" style="--c:'+esc(d.route.color)+'">'+(s.home?'🏠':s.saved?'★':s.n)+'</div>'})}).addTo(map));
+            html:'<div class="stp'+(s.home||s.saved?' h':'')+'" style="--c:'+hex(d.route.color)+'">'+(s.home?'🏠':s.saved?'★':s.n)+'</div>'})}).addTo(map));
         });
       }else{
         route.push(L.circleMarker(pts[0],{radius:7,color:'#fff',weight:3,fillColor:'#12B886',fillOpacity:1}).addTo(map));

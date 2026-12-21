@@ -17,6 +17,12 @@ export function emergencyNumber(): string {
     tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
   } catch {}
   if (tz === 'America/Bogota') return '123';
+  if (tz === 'America/Sao_Paulo' || tz === 'America/Manaus' || tz === 'America/Fortaleza' || tz === 'America/Recife' || tz === 'America/Bahia' || tz === 'America/Belem') return '190';
+  if (tz === 'America/La_Paz') return '110';
+  if (tz === 'America/Havana') return '106';
+  if (tz.startsWith('Australia/')) return '000';
+  if (tz === 'Pacific/Auckland') return '111';
+  if (tz === 'Asia/Tokyo') return '110';
   if (tz === 'America/Mexico_City' || tz.startsWith('America/Monterrey') || tz.startsWith('America/Cancun')) return '911';
   if (tz.startsWith('America/Argentina')) return '911';
   if (tz === 'America/Santiago') return '131';

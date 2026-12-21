@@ -51,7 +51,9 @@ export default function Onboarding() {
     try {
       const { data, error } = await supabase.rpc('join_circle', { code: c });
       if (error) throw error;
-      await done(data as Circle);
+      const joined = data as Circle | null;
+      if (!joined?.id) return setError('Ese código no existe o ya caducó. Pide a quien te invitó que te pase uno nuevo.');
+      await done(joined);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

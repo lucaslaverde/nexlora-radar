@@ -17,12 +17,19 @@ export default function CircleScreen() {
   const userId = session?.user.id;
   const amAdmin = members.some((m) => m.user_id === userId && m.role === 'admin');
   if (!circle) return null;
+  const expiresAt = circle.invite_expires_at ? new Date(circle.invite_expires_at) : null;
+  const expired = !!expiresAt && expiresAt.getTime() < Date.now();
+  const expiryText = !expiresAt
+    ? null
+    : expired
+      ? 'Este código ya caducó. Crea uno nuevo para invitar.'
+      : `Sirve hasta el ${expiresAt.toLocaleDateString('es', { day: 'numeric', month: 'long' })}.`;
 
   const inviteText = `Únete a mi círculo "${circle.name}" en Nexlora Radar para que podamos vernos en el mapa y avisarnos si pasa algo.\n\nCódigo: ${circle.invite_code}`;
 
   async function rotate() {
     if (demo) return demoNotice('Cambiar el código');
-    Alert.alert('Nuevo código', 'El código actual dejará de funcionar. Quienes ya están dentro siguen en el círculo.', [
+    Alert.alert('Nuevo código', 'El código actual dejará de funcionar y el nuevo servirá 7 días. Quienes ya están dentro siguen en el círculo.', [
       { text: 'Cancelar', style: 'cancel' },
       {
         text: 'Cambiar',
@@ -35,8 +42,23 @@ export default function CircleScreen() {
     ]);
   }
 
+  function memberOptions(id: string, name: string, isAdmin: boolean) {
+    if (demo) return demoNotice('Gestionar miembros');
+    Alert.alert(name, isAdmin ? 'Es administrador del círculo.' : 'Es miembro del círculo.', [
+      {
+        text: isAdmin ? 'Quitar de administrador' : 'Hacer administrador',
+        onPress: async () => {
+          const { error } = await supabase.rpc('set_member_role', { c: circle!.id, member: id, new_role: isAdmin ? 'member' : 'admin' });
+          if (error) Alert.alert('Error', errorMessage(error));
+          reloadCircle();
+        },
+      },
+      { text: 'Expulsar del círculo', style: 'destructive', onPress: () => removeMember(id, name) },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  }
+
   function removeMember(id: string, name: string) {
-    if (demo) return demoNotice('Expulsar miembros');
     Alert.alert('Expulsar', `¿Sacar a ${name} del círculo? Dejará de ver y de compartir ubicación con este círculo.`, [
       { text: 'Cancelar', style: 'cancel' },
       {
@@ -113,10 +135,11 @@ export default function CircleScreen() {
               Alert.alert('Copiado', 'Código copiado al portapapeles.');
             }}
           >
-            <Text style={{ color: '#fff', fontSize: 40, fontFamily: font.extrabold, letterSpacing: 8 }}>{circle.invite_code}</Text>
+            <Text style={{ color: '#fff', fontSize: 40, fontFamily: font.extrabold, letterSpacing: 8, opacity: expired ? 0.45 : 1, textDecorationLine: expired ? 'line-through' : 'none' }}>{circle.invite_code}</Text>
           </Pressable>
           <Text style={{ color: '#E4E0FF', fontSize: 13, textAlign: 'center' }}>
             Compártelo solo con personas de confianza. Al unirse, verán tu ubicación.
+            {expiryText ? `\n${expiryText}` : ''}
           </Text>
           <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
             <Button title="Compartir" variant="secondary" style={{ flex: 1 }} onPress={() => (demo ? demoNotice('Invitar') : Share.share({ message: inviteText }))} />
@@ -153,10 +176,10 @@ export default function CircleScreen() {
               </Pressable>
               {amAdmin && m.user_id !== userId ? (
                 <Pressable
-                  onPress={() => removeMember(m.user_id, m.profile.name)}
+                  onPress={() => memberOptions(m.user_id, m.profile.name, m.role === 'admin')}
                   hitSlop={12}
                   accessibilityRole="button"
-                  accessibilityLabel={`Opciones de ${m.profile.name}: expulsar del círculo`}
+                  accessibilityLabel={`Opciones de ${m.profile.name}`}
                   style={{ padding: 6, borderRadius: 12, backgroundColor: colors.bg }}
                 >
                   <Ionicons name="ellipsis-horizontal" size={18} color={colors.muted} />

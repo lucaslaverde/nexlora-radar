@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type * as Location from 'expo-location';
 import { AppState } from 'react-native';
 import { suspectCrash } from './crash';
+import { getBubble, snapToBubble } from './bubble';
 import { distanceMeters } from './geo';
 import { supabase } from './supabase';
 import type { Place } from './types';
@@ -200,6 +201,13 @@ async function finishTrip(userId: string, s: TripState, ctx: { places: Place[]; 
     path: simplify(s.path),
   };
   row.score = tripScore(row);
+  // Con burbuja activa no se sube el recorrido exacto (revelaría dónde estás): solo las cifras.
+  const bubble = await getBubble();
+  if (bubble) {
+    const a = snapToBubble(s.start.lat, s.start.lng, bubble.radius);
+    const b = snapToBubble(end.lat, end.lng, bubble.radius);
+    Object.assign(row, { start_lat: a.lat, start_lng: a.lng, end_lat: b.lat, end_lng: b.lng, start_place: null, end_place: null, path: [] });
+  }
   await supabase.from('trips').insert(row);
   const limit = await getSpeedLimitKmh();
   if (s.topSpeed * 3.6 > limit + 10 && ctx.circleIds.length) {
@@ -209,8 +217,8 @@ async function finishTrip(userId: string, s: TripState, ctx: { places: Place[]; 
         user_id: userId,
         type: 'speeding',
         message: `Llegó a ${Math.round(s.topSpeed * 3.6)} km/h en un trayecto de ${(s.distance / 1000).toFixed(1)} km.`,
-        lat: end.lat,
-        lng: end.lng,
+        lat: bubble ? null : end.lat,
+        lng: bubble ? null : end.lng,
       })),
     );
   }
